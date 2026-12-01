@@ -59,13 +59,14 @@
   .team h3{margin:0 0 4px;font-size:15px;display:flex;justify-content:space-between}
   .team .pos{font-size:12px;color:var(--muted);margin-bottom:6px}
   .team{container-type:inline-size}
-  .team ul{margin:0;padding-left:0;list-style:none;font-size:14px;flex:1;min-width:0}
-  .team li{display:flex;align-items:center;gap:0 2px;min-width:0;margin:3px 0}
-  .team li::before{content:'';flex:none;width:5px;height:5px;border-radius:50%;background:var(--muted);margin-right:6px;opacity:.7}
+  /* 팀 구성 카드의 명단 (경기 기록의 '팀별 선수 기록' ul.roster 에는 적용 안 함) */
+  .team ul:not(.roster){margin:0;padding-left:0;list-style:none;font-size:14px;flex:1;min-width:0}
+  .team ul:not(.roster) li{display:flex;align-items:center;gap:0 2px;min-width:0;margin:3px 0}
+  .team ul:not(.roster) li::before{content:'';flex:none;width:5px;height:5px;border-radius:50%;background:var(--muted);margin-right:6px;opacity:.7}
   .team li .mName{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:0 1 auto}
-  .team li .badge, .team li .del{flex:none;white-space:nowrap}
-  body:not(.soccer) .team ul{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:0 12px}
-  @container (max-width:330px){ .team .pitch{width:92px} .team li .badge{padding:1px 4px;margin-left:3px} }
+  .team ul:not(.roster) li .badge, .team li .del{flex:none;white-space:nowrap}
+  body:not(.soccer) .team ul:not(.roster){display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:0 12px}
+  @container (max-width:330px){ .team .pitch{width:92px} .team ul:not(.roster) li .badge{padding:1px 4px;margin-left:3px} }
   .teamBody{display:flex;gap:10px;align-items:flex-start}
   .pitch{width:128px;flex:none;text-align:center}
   .pName{font-size:5px;font-weight:800;fill:var(--text);paint-order:stroke;stroke:var(--pitch);stroke-width:1.6px}
@@ -503,6 +504,8 @@
   ul.roster li{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--line)}
   ul.roster li:first-child{border-top:0}
   ul.roster .nm{flex:1;min-width:0;line-height:1.25}
+  ul.roster .nm > *{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  ul.roster .tags{flex:none;white-space:nowrap}
   ul.roster small{display:block;color:var(--muted);font-size:11px}
   .tags{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}
   .tag{font-size:12px;padding:1px 7px;border-radius:999px;background:var(--head);white-space:nowrap}
@@ -3424,7 +3427,7 @@ startApp();
 
 /* ===================== 선수 로그인 (비밀번호 4자리) · 참석 투표 ===================== */
 const PL_TOKEN_KEY = 'jfc-player-token';
-const APP_VERSION = '2026.11.23-15';   // 화면이 최신인지 확인용 (내 이름 → 메뉴 맨 아래)
+const APP_VERSION = '2026.12.01-1';   // 화면이 최신인지 확인용 (내 이름 → 메뉴 맨 아래)
 let plToken = store.get(PL_TOKEN_KEY), mePid = null;
 let bonds = [], bondsMissing = false;
 let vChanges = [], lateMissing = false;   // 이번 경기 '마감 후 변경' 내역   // 이번 경기 '같은 팀 묶기' [{a, b}]
