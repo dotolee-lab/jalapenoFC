@@ -2199,6 +2199,7 @@ function aggregate(period){
     if(period === 'year') return date.slice(0,4) === today.slice(0,4);
     if(period === 'month') return date.slice(0,7) === today.slice(0,7);
     if(String(period).startsWith('y:')) return date.slice(0,4) === period.slice(2);
+    if(String(period).startsWith('s:')) return seasonOf(date) === period.slice(2);
     return true;
   };
   const inPeriod = id => inDate(dayDate[id]);
@@ -2306,14 +2307,23 @@ function withRanks(list, k){
   let prev = null, rank = 0;
   return list.map((r, i)=>{ if(r[k] !== prev){ rank = i + 1; prev = r[k]; } return {...r, rank}; });
 }
+// 시즌: 2026년까지는 1년 단위, 2027년부터는 전반기(1~6월) · 후반기(7~12월)
+const HALF_FROM = 2027;
+const seasonOf = date => +date.slice(0, 4) < HALF_FROM ? date.slice(0, 4) : date.slice(0, 4) + (+date.slice(5, 7) <= 6 ? '-1' : '-2');
+const seasonLabel = k => k.length === 4 ? `${k} 시즌` : `${k.slice(0, 4)} ${k.endsWith('-1') ? '전반기' : '후반기'}`;
+const seasonShort = k => k.length === 4 ? k : `${k.slice(2, 4)}' ${k.endsWith('-1') ? '전반기' : '후반기'}`;
+const recSeasons = () => [...new Set(days.filter(d=>!d.cancelled && d.played_on <= todayStr()).map(d=>seasonOf(d.played_on)))].sort().reverse();
 // 기록이 있는 연도 (최신순)
 const recYears = () => [...new Set(days.filter(d=>!d.cancelled && d.played_on <= todayStr()).map(d=>d.played_on.slice(0, 4)))].sort().reverse();
 let statPeriodSet = false;
 function fillStatPeriod(){
-  const sel = $('statPeriod'), ys = recYears(), thisY = todayStr().slice(0, 4);
+  const sel = $('statPeriod'), ss = recSeasons(), thisS = seasonOf(todayStr());
   let cur = sel.value;
-  if(!statPeriodSet) cur = ys.includes(thisY) ? 'y:' + thisY : 'all';          // 처음엔 올해
-  const opts = [['all', '전체 (통산)'], ...ys.map(y=>['y:' + y, y + ' 시즌']), ['month', '이번 달']];
+  if(!statPeriodSet) cur = ss.includes(thisS) ? 's:' + thisS : 'all';          // 처음엔 지금 시즌(2027년부터는 지금 반기)
+  const halfYears = recYears().filter(y=>+y >= HALF_FROM);                     // 반기로 나뉜 해는 '1년 전체'도 볼 수 있게
+  const opts = [['all', '전체 (통산)'], ...ss.flatMap(k=>{ const o = [['s:' + k, seasonLabel(k)]];
+      if(k.endsWith('-1') && halfYears.includes(k.slice(0, 4))) o.push(['y:' + k.slice(0, 4), `${k.slice(0, 4)} 전체 (1년)`]);
+      return o; }), ['month', '이번 달']];
   if(!opts.some(([v])=>v === cur)) cur = 'all';
   sel.innerHTML = opts.map(([v, t])=>`<option value="${v}" ${v === cur ? 'selected' : ''}>${t}</option>`).join('');
 }
@@ -2708,13 +2718,13 @@ let histYear = null;
 function renderHistory(){
   const allDays = pastDays();
   // 연도: 보고 있는 날짜의 연도 (처음엔 가장 최근 연도)
-  const ys = [...new Set(allDays.map(d=>d.played_on.slice(0, 4)))].sort().reverse();
+  const ys = [...new Set(allDays.map(d=>seasonOf(d.played_on)))].sort().reverse();
   const hd = allDays.find(d=>d.id === histDayId);
-  if(hd) histYear = hd.played_on.slice(0, 4);
+  if(hd) histYear = seasonOf(hd.played_on);
   if(!ys.includes(histYear)) histYear = ys[0] || null;
-  $('histYear').innerHTML = ys.map(y=>`<option value="${y}" ${y === histYear ? 'selected' : ''}>${y} 시즌</option>`).join('');
+  $('histYear').innerHTML = ys.map(y=>`<option value="${y}" ${y === histYear ? 'selected' : ''}>${seasonLabel(y)}</option>`).join('');
   $('histYear').style.display = ys.length ? '' : 'none';
-  const days = allDays.filter(d=>d.played_on.slice(0, 4) === histYear);
+  const days = allDays.filter(d=>seasonOf(d.played_on) === histYear);
   const sel = $('histDay');
   if(!days.length){
     sel.innerHTML = '<option>기록 없음</option>'; $('histPrev').disabled = $('histNext').disabled = true;
@@ -2806,9 +2816,9 @@ function renderHistory(){
   if(mm) mm.onclick = ()=>{ matchesOpen = !matchesOpen; renderHistory(); };
 }
 $('histDay').addEventListener('change', ()=>{ histDayId = +$('histDay').value; matchesOpen = false; renderHistory(); });
-$('histYear').addEventListener('change', ()=>{ histYear = $('histYear').value; histDayId = (pastDays().find(d=>d.played_on.slice(0, 4) === histYear) || {}).id ?? null; matchesOpen = false; renderHistory(); });
-$('histPrev').onclick = ()=>{ const days = pastDays().filter(d=>d.played_on.slice(0, 4) === histYear), i = days.findIndex(d=>d.id===histDayId); if(i < days.length-1){ histDayId = days[i+1].id; matchesOpen = false; renderHistory(); } };
-$('histNext').onclick = ()=>{ const days = pastDays().filter(d=>d.played_on.slice(0, 4) === histYear), i = days.findIndex(d=>d.id===histDayId); if(i > 0){ histDayId = days[i-1].id; matchesOpen = false; renderHistory(); } };
+$('histYear').addEventListener('change', ()=>{ histYear = $('histYear').value; histDayId = (pastDays().find(d=>seasonOf(d.played_on) === histYear) || {}).id ?? null; matchesOpen = false; renderHistory(); });
+$('histPrev').onclick = ()=>{ const days = pastDays().filter(d=>seasonOf(d.played_on) === histYear), i = days.findIndex(d=>d.id===histDayId); if(i < days.length-1){ histDayId = days[i+1].id; matchesOpen = false; renderHistory(); } };
+$('histNext').onclick = ()=>{ const days = pastDays().filter(d=>seasonOf(d.played_on) === histYear), i = days.findIndex(d=>d.id===histDayId); if(i > 0){ histDayId = days[i-1].id; matchesOpen = false; renderHistory(); } };
 
 
 /* ---------- 명예의 전당 (MOM 샤라웃) ---------- */
@@ -2855,15 +2865,15 @@ function renderMvpBanner(){
   box.querySelector('.hofClose').onclick = ()=>{ hofHidden = true; renderMvpBanner(); };
 }
 function renderYearAwards(){
-  const years = [...new Set(days.map(d=>d.played_on.slice(0,4)))].sort().reverse();
+  const years = [...new Set(days.filter(d=>!d.cancelled).map(d=>seasonOf(d.played_on)))].sort().reverse();   // 시즌 키 (2027년부터 반기)
   const sel = $('awardYear');
   if(!years.length){ sel.style.display = 'none'; $('yearAwards').innerHTML = '<p class="muted">경기 기록이 쌓이면 시즌 수상자가 나와요.</p>'; return; }
-  const thisYear = todayStr().slice(0,4);
+  const thisYear = seasonOf(todayStr());
   awardYear = years.includes(awardYear) ? awardYear : (years.includes(thisYear) ? thisYear : years[0]);
   sel.style.display = years.length > 1 ? '' : 'none';
-  sel.innerHTML = years.map(y=>`<option value="${y}" ${y===awardYear?'selected':''}>${y} 시즌</option>`).join('');
-  const rows = aggregate('y:' + awardYear);
-  const label = t => `${awardYear} 시즌 ${t}`;
+  sel.innerHTML = years.map(y=>`<option value="${y}" ${y===awardYear?'selected':''}>${seasonLabel(y)}</option>`).join('');
+  const rows = aggregate('s:' + awardYear);
+  const label = t => `${seasonLabel(awardYear)} ${t}`;
   // 서포터 = 그해 구장 예약을 가장 많이 한 사람
   const AWARDS = [['mvp','MOM','🏆','회 수상','gold'], ['att','출석왕','📅','회 출석','green'], ['bk','서포터','🤝','회 구장 예약','blue']];
   $('yearAwards').innerHTML = `<div class="awards">${AWARDS.map(([k, t, icon, unit, cls])=>{
@@ -3046,11 +3056,11 @@ function renderProfile(){
       <h3 class="sub">통산 기록</h3>
       <div class="pfTiles">${tiles.map(([k,v,rk,cls])=>`<div class="${cls||''}"><span class="muted">${k}</span><b>${cls==='ns' ? '🚫 ' : ''}${v}</b>${rk}</div>`).join('')}</div>
 
-      ${(()=>{ const ys = recYears(); if(!ys.length) return '';
-        const rows = ys.map(y=>[y, aggregate('y:' + y).find(r=>r.id === p.id)]).filter(([, r])=>r && (r.att || r.g || r.a));
+      ${(()=>{ const ys = recSeasons(); if(!ys.length) return '';
+        const rows = ys.map(y=>[y, aggregate('s:' + y).find(r=>r.id === p.id)]).filter(([, r])=>r && (r.att || r.g || r.a));
         if(!rows.length) return '';
         return `<h3 class="sub">시즌별 기록</h3><div class="tableWrap"><table class="pfYear"><thead><tr><th>시즌</th><th>출석</th><th>승-무-패</th><th>골</th><th>어시</th><th>MOM</th></tr></thead><tbody>
-          ${rows.map(([y, r])=>`<tr><td><b>${y}</b></td><td>${r.att}</td><td>${r.w}-${r.d}-${r.l}</td><td>${r.g}</td><td>${r.a}</td><td>${r.mvp || '-'}</td></tr>`).join('')}</tbody></table></div>`; })()}
+          ${rows.map(([y, r])=>`<tr><td><b>${seasonShort(y)}</b></td><td>${r.att}</td><td>${r.w}-${r.d}-${r.l}</td><td>${r.g}</td><td>${r.a}</td><td>${r.mvp || '-'}</td></tr>`).join('')}</tbody></table></div>`; })()}
 
       <h3 class="sub">최근 경기</h3>
       ${recent.length ? `<div class="pfRecent">${recent.map(({d,r,res})=>`
@@ -3427,7 +3437,7 @@ startApp();
 
 /* ===================== 선수 로그인 (비밀번호 4자리) · 참석 투표 ===================== */
 const PL_TOKEN_KEY = 'jfc-player-token';
-const APP_VERSION = '2026.12.01-1';   // 화면이 최신인지 확인용 (내 이름 → 메뉴 맨 아래)
+const APP_VERSION = '2026.12.01-2';   // 화면이 최신인지 확인용 (내 이름 → 메뉴 맨 아래)
 let plToken = store.get(PL_TOKEN_KEY), mePid = null;
 let bonds = [], bondsMissing = false;
 let vChanges = [], lateMissing = false;   // 이번 경기 '마감 후 변경' 내역   // 이번 경기 '같은 팀 묶기' [{a, b}]
