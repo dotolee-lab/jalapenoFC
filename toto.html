@@ -1,0 +1,737 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<link rel="icon" href="./favicon.ico" sizes="any">
+<link rel="icon" type="image/png" href="./favicon.png">
+<link rel="apple-touch-icon" href="./apple-touch-icon.png">
+<link rel="manifest" href="./manifest.json">
+<meta name="theme-color" content="#f6f4ef" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1a1916" media="(prefers-color-scheme: dark)">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="도토리 가계부">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>도토리 방앗간</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f6f4ef; --panel:#fffdf8; --ink:#23211c; --muted2:#7a7466; --line:#e4dfd3; --s:#ece9e1;
+  --accent:#3d5f99; --accent-soft:#e3e9f5; --win:#2f6f5e; --lose:#b4513a; --wait:#c4862b; --radius:10px;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#1a1916; --panel:#22211d; --ink:#ece8de; --muted2:#a39d8f; --line:#38352e; --s:#2d2b26;
+    --accent:#8fa9dc; --accent-soft:#26304a; --win:#6fb59e; --lose:#e0876f; --wait:#e0b060;
+  }
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "IBM Plex Sans KR",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+button,input,select{font:inherit;color:inherit}
+.num{font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+.top{max-width:1180px;margin:0 auto;padding:14px 16px 0;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.top h1{font-size:18px;margin:0;font-weight:700;letter-spacing:-.02em}
+.switch{display:inline-flex;border:1px solid var(--line);border-radius:99px;overflow:hidden;font-size:13px}
+.switch a{padding:4px 12px;text-decoration:none;color:var(--muted2)}
+.switch a.on{background:var(--ink);color:var(--bg)}
+.top .sync{font-size:12px;color:var(--muted2);margin-left:auto}
+nav{max-width:1180px;margin:0 auto;padding:0 16px;display:flex;gap:2px;overflow-x:auto}
+nav button{border:0;background:none;padding:10px 12px;cursor:pointer;color:var(--muted2);border-bottom:2px solid transparent;white-space:nowrap;font-weight:500}
+nav button.on{color:var(--ink);border-color:var(--accent)}
+main{max-width:1180px;margin:0 auto;padding:18px 16px 60px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-bottom:16px}
+.panel h2{font-size:15px;margin:0 0 12px;font-weight:600}
+.panel h2 small{font-weight:400;color:var(--muted2);margin-left:6px}
+.grid{display:grid;gap:12px}
+.kpis{grid-template-columns:repeat(auto-fit,minmax(160px,1fr));margin-bottom:16px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px}
+.kpi .l{font-size:13px;color:var(--muted2)} .kpi .v{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums} .kpi .s{font-size:12px;color:var(--muted2)}
+.btn{border:1px solid var(--line);background:var(--panel);padding:7px 12px;border-radius:8px;cursor:pointer}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.sm{padding:3px 8px;font-size:13px} .btn.ghost{border-color:transparent;background:none} .btn.danger{color:var(--lose)}
+input,select{border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:7px 9px;min-width:0}
+label.f{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted2)}
+label.f > input,label.f > select{font-size:15px;color:var(--ink)}
+.form{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;align-items:end}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{border:0;background:var(--panel);padding:7px 12px;cursor:pointer}
+.seg button.on{background:var(--ink);color:var(--bg)}
+table{width:100%;border-collapse:collapse;font-size:14px;word-break:keep-all}
+th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+th{font-size:12px;font-weight:600;color:var(--muted2);white-space:nowrap}
+.tbl{overflow:auto;border:1px solid var(--line);border-radius:var(--radius);background:var(--panel)}
+.tag{display:inline-block;padding:1px 8px;border-radius:99px;font-size:12px;background:var(--s);white-space:nowrap}
+.tag.win{background:color-mix(in srgb,var(--win) 22%,transparent);color:var(--win)}
+.tag.lose{background:color-mix(in srgb,var(--lose) 18%,transparent);color:var(--lose)}
+.tag.wait{background:color-mix(in srgb,var(--wait) 22%,transparent);color:var(--wait)}
+.plus{color:var(--win)} .minus{color:var(--lose)}
+.muted{color:var(--muted2);font-size:13px}
+.empty{padding:28px;text-align:center;color:var(--muted2)}
+.bar{height:8px;border-radius:99px;background:var(--s);overflow:hidden} .bar>i{display:block;height:100%;background:var(--accent)} .bar.over>i{background:var(--lose)}
+.login{max-width:360px;margin:14vh auto;padding:24px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:9px 16px;border-radius:8px;font-size:14px;z-index:20;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.on{opacity:1}
+svg text{fill:var(--muted2);font-size:11px}
+.mlist{display:none}
+@media(max-width:700px){ .pc-only{display:none !important} .mlist{display:block} }
+.mcard{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--line);border-radius:12px;padding:11px 13px;margin-bottom:8px}
+.mcard.win{border-left-color:var(--win)} .mcard.lose{border-left-color:var(--lose)} .mcard.wait{border-left-color:var(--wait)}
+.mrow{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.mt{font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.msub{font-size:12.5px;color:var(--muted2);margin-top:5px;display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center}
+.mact{display:flex;justify-content:flex-end;gap:2px;margin-top:4px} .mact .btn{padding:2px 8px;font-size:12.5px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:99px;padding:3px 6px 3px 10px;font-size:13px;background:var(--bg)}
+.chip button{border:0;background:none;cursor:pointer;color:var(--muted2);padding:0 4px}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div class="toast" id="toast"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="config.js"></script>
+<script>
+'use strict';
+const RESULTS = {wait:'대기', win:'적중', lose:'미적중', refund:'적특·환불'};
+const DEFAULTS = {games:['프로토 승부식','프로토 기록식','축구토토 승무패','야구토토','농구토토','배구토토','기타'], monthlyLimit:0};
+const S = {data:null, view:'list', month:null, year:null, edit:null, f:{res:'all', game:'all'},
+  g:{league:'EPL', date:null, mode:'games', open:null}, n:{league:'EPL', mode:'news', tag:'all', q:''}, sc:new Map(), autoDone:false};
+const LEAGUES = {EPL:'EPL', LALIGA:'라리가', BUNDES:'분데스', SERIEA:'세리에A', LIGUE1:'리그1', MLB:'MLB', KBO:'KBO', NBA:'NBA'};
+const SPORT = l => ['MLB','KBO'].includes(l) ? 'baseball' : l === 'NBA' ? 'basketball' : 'soccer';
+const PICKS = {'':'선택 안 함 (자동 판정 안 함)', home:'홈 승', draw:'무승부', away:'원정 승'};
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const won = n => (Math.round(n)||0).toLocaleString('ko-KR');
+const signed = n => (n > 0 ? '+' : n < 0 ? '−' : '') + won(Math.abs(n));
+const pm = n => n > 0 ? 'plus' : n < 0 ? 'minus' : '';
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const today = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0,10); };
+const ym = (y, m) => `${y}-${String(m).padStart(2,'0')}`;
+const shiftMonth = (s, k) => { let [y,m] = s.split('-').map(Number); m += k; while(m>12){m-=12;y++} while(m<1){m+=12;y--} return ym(y,m); };
+const monthLabel = s => { const [y,m] = s.split('-'); return `${y}년 ${+m}월`; };
+function toast(msg){ const t=$('#toast'); t.textContent=msg; t.classList.add('on'); clearTimeout(t._t); t._t=setTimeout(()=>t.classList.remove('on'),2200); }
+
+// ---------- 저장소: 가계부와 같은 Supabase, 다른 테이블 + 따로 로그인 (로그인 상태 저장 안 함) ----------
+const CFG = window.GAGYEBU_CONFIG || {};
+const sb = (CFG.supabaseUrl && window.supabase) ? window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey,
+  {auth:{persistSession:false, autoRefreshToken:true, storageKey:'toto-auth'}}) : null;
+const chunk = (a, n) => Array.from({length:Math.ceil(a.length/n)}, (_,i) => a.slice(i*n, i*n+n));
+function check(res){ if (res.error) throw new Error(res.error.message); return res.data; }
+async function load(){
+  const rows = [];
+  for (let from = 0; ; from += 1000) {
+    const part = check(await sb.from('toto_bets').select('data').order('id').range(from, from + 999));
+    rows.push(...part); if (part.length < 1000) break;
+  }
+  const st = check(await sb.from('toto_settings').select('data').eq('id', 1).maybeSingle());
+  S.data = {bets: rows.map(r => r.data), settings: {...DEFAULTS, ...(st ? st.data : {})}};
+  render();
+}
+async function save(list, del, msg){
+  try {
+    const now = new Date().toISOString();
+    for (const c of chunk(list.map(b => ({id:b.id, data:{...b, updatedAt:now}, updated_at:now})), 500)) check(await sb.from('toto_bets').upsert(c));
+    for (const c of chunk(del || [], 200)) check(await sb.from('toto_bets').delete().in('id', c));
+    for (const b of list) { const i = S.data.bets.findIndex(x => x.id === b.id); if (i >= 0) S.data.bets[i] = b; else S.data.bets.push(b); }
+    S.data.bets = S.data.bets.filter(b => !(del || []).includes(b.id));
+    render(); if (msg) toast(msg);
+  } catch(e){ toast('저장 실패: ' + (/row-level/.test(e.message) ? '도토리 방앗간 권한이 없어요' : e.message)); }
+}
+async function saveSettings(msg){
+  try { check(await sb.from('toto_settings').upsert({id:1, data:S.data.settings, updated_at:new Date().toISOString()})); render(); toast(msg || '저장했어요'); }
+  catch(e){ toast('저장 실패: ' + e.message); }
+}
+
+// ---------- 계산 ----------
+const payout = b => b.result === 'win' ? (+b.payout || 0) : b.result === 'refund' ? (+b.stake || 0) : 0;
+const profit = b => b.result === 'wait' ? 0 : payout(b) - (+b.stake || 0);
+const betsOf = month => S.data.bets.filter(b => b.date.slice(0,7) === month);
+function stats(list){
+  const done = list.filter(b => b.result !== 'wait');
+  const stake = list.reduce((a,b) => a + (+b.stake||0), 0), stakeDone = done.reduce((a,b) => a + (+b.stake||0), 0);
+  const pay = done.reduce((a,b) => a + payout(b), 0), wins = done.filter(b => b.result === 'win').length;
+  const judged = done.filter(b => b.result !== 'refund').length;
+  return {count:list.length, stake, pay, profit: pay - stakeDone, hit: judged ? wins / judged * 100 : 0, wins, judged,
+          roi: stakeDone ? (pay - stakeDone) / stakeDone * 100 : 0, waiting: list.length - done.length};
+}
+
+// ---------- 화면 ----------
+function header(){
+  return `<header><div class="top"><h1>도토리 방앗간</h1>
+    <span class="switch"><a href="index.html">가계부</a><a class="on">도토리 방앗간</a></span>
+    <span class="sync"><a href="#" id="logout" style="color:inherit">로그아웃</a></span></div>
+    <nav>${[['list','기록'],['games','경기'],['news','뉴스'],['stats','통계'],['set','설정']].map(([k,l]) => `<button data-v="${k}" class="${S.view===k?'on':''}">${l}</button>`).join('')}</nav></header>`;
+}
+// 도토리 방앗간은 이 계정 하나로만 들어와요 — 비밀번호만 입력 (가계부 로그인 비밀번호와 같아요)
+const TOTO_EMAIL = 'tksid1@gmail.com';
+function renderLogin(msg){
+  $('#app').innerHTML = `<header><div class="top" style="padding-bottom:12px"><h1>도토리 방앗간</h1>
+    <span class="switch"><a href="index.html">가계부</a><a class="on">도토리 방앗간</a></span></div></header>
+    <div class="panel login"><h2>도토리 방앗간 로그인</h2>
+    <p class="muted" style="margin-top:-6px">도토리 방앗간은 들어올 때마다 로그인이 필요해요.</p>
+    <form id="lf" class="grid"><input type="email" id="em" autocomplete="username" value="${TOTO_EMAIL}" hidden>
+    <label class="f">비밀번호<input type="password" id="pw" autocomplete="current-password" autofocus></label>
+    <button class="btn pri">들어가기</button><div class="muted" id="lerr">${esc(msg||'')}</div></form></div>`;
+  $('#lf').onsubmit = async ev => { ev.preventDefault();
+    const r = await sb.auth.signInWithPassword({email: $('#em').value.trim(), password: $('#pw').value});
+    if (r.error) { $('#pw').value = ''; $('#pw').focus(); return $('#lerr').textContent = '비밀번호가 맞지 않아요'; }
+    // 토토 권한 확인 (허용 목록에 없으면 설정 조회가 거부되진 않지만 쓰기가 막히므로 미리 확인)
+    const ok = await sb.rpc('is_toto');
+    if (ok.error || !ok.data) { await sb.auth.signOut(); return $('#lerr').textContent = '도토리 방앗간 권한이 없어요'; }
+    try { await load(); } catch(e){ $('#lerr').textContent = e.message; } };
+}
+function render(){
+  if (!S.data) return renderLogin();
+  if (!S.month) S.month = today().slice(0,7);
+  if (!S.year) S.year = +S.month.slice(0,4);
+  $('#app').innerHTML = header() + '<main id="main"></main>';
+  document.querySelectorAll('nav button').forEach(b => b.onclick = () => { S.view = b.dataset.v; S.edit = null; render(); });
+  $('#logout').onclick = async ev => { ev.preventDefault(); await sb.auth.signOut(); S.data = null; renderLogin(); };
+  ({list:viewList, games:viewGames, news:viewNews, stats:viewStats, set:viewSet})[S.view]();
+}
+function monthPicker(){
+  return `<div class="row"><button class="btn sm" id="mp">‹</button><b style="min-width:96px;text-align:center">${monthLabel(S.month)}</b><button class="btn sm" id="mn">›</button></div>`;
+}
+function bindMonth(){ $('#mp').onclick = () => { S.month = shiftMonth(S.month,-1); render(); }; $('#mn').onclick = () => { S.month = shiftMonth(S.month,1); render(); }; }
+
+// ===== 기록 =====
+function betForm(b){
+  const games = S.data.settings.games;
+  return `<form id="bf" class="panel"><div class="row" style="justify-content:space-between;margin-bottom:10px"><b>${b.id ? '기록 수정' : '새 기록'}</b></div>
+    <div class="form">
+      <label class="f">날짜<input type="date" name="date" value="${esc(b.date)}" required></label>
+      <label class="f">게임<select name="game">${games.map(g => `<option ${g===b.game?'selected':''}>${esc(g)}</option>`).join('')}</select></label>
+      <label class="f">회차<input name="round" value="${esc(b.round)}" placeholder="예: 85회차"></label>
+      <label class="f" style="grid-column:span 2">경기·조합<input name="desc" value="${esc(b.desc)}" placeholder="예: 토트넘 승 + 레알 승"></label>
+      <label class="f">구매금액<input name="stake" inputmode="numeric" value="${b.stake?won(b.stake):''}" required></label>
+      <label class="f">배당률<input name="odds" inputmode="decimal" value="${b.odds||''}" placeholder="예: 3.25"></label>
+      <label class="f">결과<select name="result">${Object.entries(RESULTS).map(([k,l]) => `<option value="${k}" ${k===b.result?'selected':''}>${l}</option>`).join('')}</select></label>
+      <label class="f">당첨금<input name="payout" inputmode="numeric" value="${b.payout?won(b.payout):''}" placeholder="적중이면 자동 계산"></label>
+      <label class="f">리그<select name="league"><option value="">-</option>${Object.entries(LEAGUES).map(([k,l]) => `<option value="${k}" ${k===(b.league||b.match?.league)?'selected':''}>${l}</option>`).join('')}<option value="ETC" ${b.league==='ETC'?'selected':''}>기타</option></select></label>
+      <label class="f">폴더 수<input name="folders" type="number" min="1" max="20" value="${b.folders||1}"></label>
+      ${b.match ? `<label class="f">내 선택 (단폴 자동 판정)<select name="pick">${Object.entries(PICKS).filter(([k]) => k !== 'draw' || SPORT(b.match.league) === 'soccer').map(([k,l]) => `<option value="${k}" ${k===(b.pick||'')?'selected':''}>${l}</option>`).join('')}</select></label>` : ''}
+      <label class="f">메모<input name="memo" value="${esc(b.memo)}"></label>
+      ${b.match ? `<div class="muted" style="grid-column:1/-1">연결된 경기: ${esc(LEAGUES[b.match.league])} · ${esc(b.match.home)} vs ${esc(b.match.away)} (${b.match.date}) <button type="button" class="btn sm ghost" id="unlink">연결 해제</button></div>` : ''}
+    </div>
+    <div class="row" style="margin-top:12px;justify-content:flex-end"><button type="button" class="btn ghost" id="bcancel">취소</button><button class="btn pri">${b.id?'수정 저장':'추가'}</button></div></form>`;
+}
+function bindBetForm(b){
+  const f = $('#bf');
+  const fmt = i => { const n = i.value.replace(/[^\d]/g,''); i.value = n ? (+n).toLocaleString('ko-KR') : ''; };
+  const calc = () => { if (f.result.value === 'win' && f.odds.value && f.stake.value && !f.payout.dataset.touched) {
+      const v = Math.floor(+f.stake.value.replace(/[^\d]/g,'') * +f.odds.value / 10) * 10; f.payout.value = v ? v.toLocaleString('ko-KR') : ''; } };
+  f.stake.oninput = () => { fmt(f.stake); calc(); }; f.odds.oninput = calc; f.result.onchange = calc;
+  f.payout.oninput = () => { f.payout.dataset.touched = 1; fmt(f.payout); };
+  $('#bcancel').onclick = () => { S.edit = null; render(); };
+  if ($('#unlink')) $('#unlink').onclick = () => { const {match, pick, ...rest} = {...b}; S.edit = rest; render(); };
+  f.onsubmit = ev => { ev.preventDefault();
+    const item = {...b, date:f.date.value, game:f.game.value, round:f.round.value.trim(), desc:f.desc.value.trim(),
+      stake:+f.stake.value.replace(/[^\d]/g,''), odds:+f.odds.value || '', result:f.result.value,
+      payout: f.result.value === 'win' ? +f.payout.value.replace(/[^\d]/g,'') : 0, memo:f.memo.value.trim(),
+      league: f.league.value, folders: Math.max(1, +f.folders.value || 1)};
+    if (f.pick) item.pick = f.pick.value;
+    if (!item.stake) return toast('구매금액을 입력하세요');
+    if (item.result === 'win' && !item.payout) return toast('당첨금을 입력하거나 배당률을 넣어주세요');
+    const isNew = !item.id; if (isNew) item.id = uid();
+    S.edit = isNew ? {date:item.date, game:item.game, round:item.round, result:'wait'} : null;
+    S.month = item.date.slice(0,7);
+    save([item], [], isNew ? '추가했어요' : '수정했어요');
+  };
+}
+function resTag(b){ return `<span class="tag ${b.result==='refund'?'':b.result}">${RESULTS[b.result]}</span>`; }
+function viewList(){
+  const all = betsOf(S.month), st = stats(all), lim = +S.data.settings.monthlyLimit || 0;
+  let list = all;
+  if (S.f.res !== 'all') list = list.filter(b => b.result === S.f.res);
+  if (S.f.game !== 'all') list = list.filter(b => b.game === S.f.game);
+  list = [...list].sort((a,b) => b.date.localeCompare(a.date) || (b.updatedAt||'').localeCompare(a.updatedAt||''));
+  const editing = S.edit === 'new' ? {date:today(), game:S.data.settings.games[0], result:'wait'} : S.edit;
+  $('#main').innerHTML = `
+    <div class="row" style="justify-content:space-between;margin-bottom:14px">${monthPicker()}${editing ? '' : '<button class="btn pri" id="add">+ 기록 추가</button>'}</div>
+    ${editing ? betForm(editing) : ''}
+    <div class="grid kpis">
+      <div class="kpi"><div class="l">구매</div><div class="v">${won(st.stake)}</div><div class="s">${st.count}건${st.waiting?` · 결과 대기 ${st.waiting}건`:''}</div></div>
+      <div class="kpi"><div class="l">당첨</div><div class="v">${won(st.pay)}</div><div class="s">적중 ${st.wins}/${st.judged}건 (${st.hit.toFixed(0)}%)</div></div>
+      <div class="kpi"><div class="l">손익</div><div class="v ${pm(st.profit)}">${signed(st.profit)}</div><div class="s">수익률 ${st.roi.toFixed(1)}%</div></div>
+    </div>
+    ${lim ? `<div class="panel"><div class="row" style="justify-content:space-between;margin-bottom:6px"><span>이번 달 구매 한도</span><b class="num ${st.stake>lim?'minus':''}">${won(st.stake)} / ${won(lim)}</b></div>
+      <div class="bar ${st.stake>lim?'over':''}"><i style="width:${Math.min(100, st.stake/lim*100)}%"></i></div>
+      ${st.stake>lim?`<div class="muted" style="margin-top:6px;color:var(--lose)">한도를 ${won(st.stake-lim)}원 넘었어요</div>`:''}</div>` : ''}
+    <div class="row" style="margin-bottom:10px">
+      <select id="fr"><option value="all">모든 결과</option>${Object.entries(RESULTS).map(([k,l]) => `<option value="${k}" ${S.f.res===k?'selected':''}>${l}</option>`).join('')}</select>
+      <select id="fg"><option value="all">모든 게임</option>${S.data.settings.games.map(g => `<option ${S.f.game===g?'selected':''}>${esc(g)}</option>`).join('')}</select>
+    </div>
+    <div class="mlist">${list.map(b => `<div class="mcard ${b.result}">
+      <div class="mrow"><span class="mt">${esc(b.desc || b.game)}</span><span class="num ${pm(profit(b))}" style="font-weight:700">${b.result==='wait' ? won(b.stake) : signed(profit(b))}</span></div>
+      <div class="msub"><span>${b.date.slice(5).replace('-','.')}</span>${b.league&&LEAGUES[b.league]?`<span class="tag">${LEAGUES[b.league]}</span>`:''}${(b.folders||1)>1?`<span>${b.folders}폴더</span>`:''}<span>${esc(b.game)}</span>${b.round?`<span>${esc(b.round)}</span>`:''}<span>구매 ${won(b.stake)}</span>${b.odds?`<span>배당 ${b.odds}</span>`:''}${resTag(b)}</div>
+      ${b.memo?`<div class="msub">${esc(b.memo)}</div>`:''}
+      <div class="mact">${b.result==='wait'?`<button class="btn ghost" data-w="${b.id}">적중</button><button class="btn ghost" data-l="${b.id}">미적중</button>`:''}
+        <button class="btn ghost" data-e="${b.id}">수정</button><button class="btn ghost danger" data-d="${b.id}">삭제</button></div></div>`).join('') || '<div class="empty">기록이 없어요</div>'}</div>
+    <div class="tbl pc-only"><table>
+      <tr><th>날짜</th><th>게임</th><th>회차</th><th>경기·조합</th><th class="num">구매</th><th class="num">배당</th><th>결과</th><th class="num">당첨금</th><th class="num">손익</th><th>메모</th><th></th></tr>
+      ${list.map(b => `<tr><td class="num" style="text-align:left">${b.date.slice(5).replace('-','.')}</td><td style="white-space:nowrap">${esc(b.game)}</td><td>${esc(b.round)}</td><td>${esc(b.desc)}</td>
+        <td class="num">${won(b.stake)}</td><td class="num">${b.odds||''}</td><td>${resTag(b)}</td><td class="num">${b.result==='win'?won(b.payout):''}</td>
+        <td class="num ${pm(profit(b))}">${b.result==='wait'?'':signed(profit(b))}</td><td class="muted">${esc(b.memo)}</td>
+        <td style="white-space:nowrap">${b.result==='wait'?`<button class="btn sm" data-w="${b.id}">적중</button> <button class="btn sm" data-l="${b.id}">미적중</button>`:''}
+          <button class="btn sm ghost" data-e="${b.id}">수정</button><button class="btn sm ghost danger" data-d="${b.id}">삭제</button></td></tr>`).join('')
+        || '<tr><td colspan="11" class="empty">기록이 없어요</td></tr>'}
+    </table></div>`;
+  bindMonth();
+  if (editing) bindBetForm(editing);
+  autoJudge();
+  if ($('#add')) $('#add').onclick = () => { S.edit = 'new'; render(); };
+  $('#fr').onchange = e => { S.f.res = e.target.value; render(); };
+  $('#fg').onchange = e => { S.f.game = e.target.value; render(); };
+  const byId = id => S.data.bets.find(b => b.id === id);
+  document.querySelectorAll('[data-e]').forEach(x => x.onclick = () => { S.edit = {...byId(x.dataset.e)}; render(); window.scrollTo(0,0); });
+  document.querySelectorAll('[data-d]').forEach(x => x.onclick = () => { const b = byId(x.dataset.d);
+    if (confirm(`${b.date} ${b.desc||b.game} 기록을 삭제할까요?`)) save([], [b.id], '삭제했어요'); });
+  document.querySelectorAll('[data-l]').forEach(x => x.onclick = () => save([{...byId(x.dataset.l), result:'lose', payout:0}], [], '미적중으로 표시했어요'));
+  document.querySelectorAll('[data-w]').forEach(x => x.onclick = () => { const b = byId(x.dataset.w);
+    const guess = b.odds ? Math.floor(b.stake * b.odds / 10) * 10 : '';
+    const v = prompt('당첨금을 입력하세요', guess ? guess.toLocaleString('ko-KR') : ''); if (v === null) return;
+    const n = +String(v).replace(/[^\d]/g,''); if (!n) return toast('당첨금을 입력하세요');
+    save([{...b, result:'win', payout:n}], [], `적중! ${won(n)}원`); });
+}
+
+// ===== 통계 =====
+function viewStats(){
+  const Y = S.year, months = Array.from({length:12}, (_,i) => ym(Y, i+1));
+  const per = months.map(m => stats(betsOf(m)));
+  const yearBets = S.data.bets.filter(b => b.date.startsWith(String(Y))), ys = stats(yearBets), all = stats(S.data.bets);
+  let cum = 0; const cumArr = per.map(p => (cum += p.profit));
+  const games = [...new Set(yearBets.map(b => b.game))].map(g => ({g, ...stats(yearBets.filter(b => b.game === g))})).sort((a,b) => b.stake - a.stake);
+  // 월별 손익 막대 + 누적 선
+  const W = 860, H = 220, P = {l:60, r:10, t:12, b:24}, step = (W-P.l-P.r)/12;
+  const vals = per.map(p => p.profit).concat(cumArr), raw = Math.max(1000, ...vals.map(Math.abs)), pw = 10 ** Math.floor(Math.log10(raw)), mx = Math.ceil(raw / pw) * pw;
+  const y = v => P.t + (H-P.t-P.b) * (1 - (v + mx) / (2*mx));
+  const chart = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto" role="img" aria-label="월별 손익">
+    ${[-mx, -mx/2, 0, mx/2, mx].map(t => `<line x1="${P.l}" x2="${W-P.r}" y1="${y(t)}" y2="${y(t)}" stroke="var(--line)" ${t===0?'stroke-width="1.5"':''}/><text x="${P.l-6}" y="${y(t)+4}" text-anchor="end">${Math.abs(t)>=10000?(+(t/10000).toFixed(1)).toLocaleString()+'만':Math.round(t).toLocaleString()}</text>`).join('')}
+    ${per.map((p,i) => { const x = P.l + step*i + step*0.25, top = Math.min(y(0), y(p.profit)), h = Math.abs(y(p.profit) - y(0));
+      return `<rect x="${x}" y="${top}" width="${step*0.5}" height="${h}" rx="2" fill="${p.profit>=0?'var(--win)':'var(--lose)'}"><title>${i+1}월 ${signed(p.profit)}원</title></rect><text x="${P.l+step*i+step/2}" y="${H-6}" text-anchor="middle">${i+1}월</text>`; }).join('')}
+    <polyline fill="none" stroke="var(--accent)" stroke-width="2" points="${cumArr.map((v,i) => `${P.l+step*i+step/2},${y(v)}`).join(' ')}"/>
+  </svg>`;
+  $('#main').innerHTML = `
+    <div class="row" style="justify-content:space-between;margin-bottom:14px"><div class="row"><button class="btn sm" id="yp">‹</button><b>${Y}년</b><button class="btn sm" id="yn">›</button></div></div>
+    <div class="grid kpis">
+      <div class="kpi"><div class="l">${Y}년 구매</div><div class="v">${won(ys.stake)}</div><div class="s">${ys.count}건</div></div>
+      <div class="kpi"><div class="l">${Y}년 당첨</div><div class="v">${won(ys.pay)}</div><div class="s">적중률 ${ys.hit.toFixed(0)}%</div></div>
+      <div class="kpi"><div class="l">${Y}년 손익</div><div class="v ${pm(ys.profit)}">${signed(ys.profit)}</div><div class="s">수익률 ${ys.roi.toFixed(1)}%</div></div>
+      <div class="kpi"><div class="l">전체 누적 손익</div><div class="v ${pm(all.profit)}">${signed(all.profit)}</div><div class="s">총 구매 ${won(all.stake)}</div></div>
+    </div>
+    <div class="panel"><div class="row" style="justify-content:space-between"><h2 style="margin:0">월별 손익</h2>
+      <span class="muted"><span style="color:var(--win)">■</span> 이익 <span style="color:var(--lose)">■</span> 손실 <span style="color:var(--accent)">━</span> 누적</span></div>${chart}</div>
+    <div class="panel"><h2>월별</h2><div class="tbl" style="border:0"><table>
+      <tr><th>월</th><th class="num">건수</th><th class="num">구매</th><th class="num">당첨</th><th class="num">손익</th><th class="num">적중률</th><th class="num">누적 손익</th></tr>
+      ${per.map((p,i) => p.count ? `<tr><td>${i+1}월</td><td class="num">${p.count}</td><td class="num">${won(p.stake)}</td><td class="num">${won(p.pay)}</td>
+        <td class="num ${pm(p.profit)}">${signed(p.profit)}</td><td class="num">${p.judged?p.hit.toFixed(0)+'%':'-'}</td><td class="num ${pm(cumArr[i])}">${signed(cumArr[i])}</td></tr>` : '').join('') || '<tr><td colspan="7" class="empty">기록이 없어요</td></tr>'}
+    </table></div></div>
+    <div class="panel"><h2>게임별 <small>${Y}년</small></h2><div class="tbl" style="border:0"><table>
+      <tr><th>게임</th><th class="num">건수</th><th class="num">구매</th><th class="num">손익</th><th class="num">적중률</th><th class="num">수익률</th></tr>
+      ${games.map(g => `<tr><td>${esc(g.g)}</td><td class="num">${g.count}</td><td class="num">${won(g.stake)}</td><td class="num ${pm(g.profit)}">${signed(g.profit)}</td>
+        <td class="num">${g.judged?g.hit.toFixed(0)+'%':'-'}</td><td class="num">${g.roi.toFixed(1)}%</td></tr>`).join('') || '<tr><td colspan="6" class="empty">기록이 없어요</td></tr>'}
+    </table></div></div>`;
+  $('#main').insertAdjacentHTML('beforeend', analysisPanel(yearBets, Y));
+  $('#yp').onclick = () => { S.year--; render(); }; $('#yn').onclick = () => { S.year++; render(); };
+}
+
+// ===== 설정 =====
+function viewSet(){
+  const st = S.data.settings;
+  $('#main').innerHTML = `
+    <div class="panel"><h2>월 구매 한도 <small>넘으면 기록 화면에 빨간색으로 알려줘요 (0이면 사용 안 함)</small></h2>
+      <div class="row"><input id="lim" inputmode="numeric" value="${st.monthlyLimit?won(st.monthlyLimit):''}" style="width:160px"><span class="muted">원</span><button class="btn pri" id="lim-save">저장</button></div></div>
+    <div class="panel"><h2>게임 종류</h2>
+      <div class="chips" style="margin-bottom:8px">${st.games.map((g,i) => `<span class="chip">${esc(g)}<button data-gd="${i}">×</button></span>`).join('')}</div>
+      <div class="row"><input id="gn" placeholder="예: 프로토 승부식" style="width:180px"><button class="btn sm" id="ga">추가</button></div></div>
+    <div class="panel"><h2>백업</h2><div class="row"><button class="btn" id="exp">전체 기록 CSV</button></div></div>`;
+  const lim = $('#lim'); lim.oninput = () => { const n = lim.value.replace(/[^\d]/g,''); lim.value = n ? (+n).toLocaleString('ko-KR') : ''; };
+  $('#lim-save').onclick = () => { st.monthlyLimit = +lim.value.replace(/[^\d]/g,'') || 0; saveSettings('한도를 저장했어요'); };
+  document.querySelectorAll('[data-gd]').forEach(b => b.onclick = () => { st.games.splice(+b.dataset.gd, 1); saveSettings(); });
+  $('#ga').onclick = () => { const n = $('#gn').value.trim(); if (!n || st.games.includes(n)) return; st.games.push(n); saveSettings(); };
+  $('#exp').onclick = () => {
+    const rows = [['날짜','게임','회차','경기·조합','구매','배당','결과','당첨금','손익','메모']].concat([...S.data.bets].sort((a,b) => a.date.localeCompare(b.date))
+      .map(b => [b.date, b.game, b.round, b.desc, b.stake, b.odds, RESULTS[b.result], b.result==='win'?b.payout:'', b.result==='wait'?'':profit(b), b.memo]));
+    const csv = '﻿' + rows.map(r => r.map(v => { const s = String(v ?? ''); return /[",\n]/.test(s) ? `"${s.replace(/"/g,'""')}"` : s; }).join(',')).join('\r\n');
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], {type:'text/csv'})); a.download = `도토리방앗간_기록_${today()}.csv`; a.click(); };
+}
+
+// ===== 팀 이름 한글 =====
+const KO_SOCCER = [
+  // 잉글랜드
+  [/man(chester)?\.? ?city/i,'맨시티'],[/man(chester)?\.? ?(united|utd)/i,'맨유'],[/arsenal/i,'아스널'],[/aston villa/i,'애스턴 빌라'],[/bournemouth/i,'본머스'],
+  [/brentford/i,'브렌트퍼드'],[/brighton/i,'브라이턴'],[/burnley/i,'번리'],[/chelsea/i,'첼시'],[/crystal palace/i,'크리스털 팰리스'],[/everton/i,'에버턴'],
+  [/fulham/i,'풀럼'],[/ipswich/i,'입스위치'],[/leeds/i,'리즈'],[/leicester/i,'레스터'],[/liverpool/i,'리버풀'],[/newcastle/i,'뉴캐슬'],
+  [/nott(ingham|'?m)/i,'노팅엄'],[/southampton/i,'사우샘프턴'],[/sunderland/i,'선덜랜드'],[/tottenham|spurs/i,'토트넘'],[/west ham/i,'웨스트햄'],
+  [/wolves|wolverhampton/i,'울버햄튼'],[/sheffield utd|sheffield united/i,'셰필드 유나이티드'],[/luton/i,'루턴'],[/norwich/i,'노리치'],[/watford/i,'왓퍼드'],
+  [/west brom/i,'웨스트브롬'],[/middlesbrough/i,'미들즈브러'],[/coventry/i,'코번트리'],[/hull/i,'헐 시티'],[/stoke/i,'스토크'],[/swansea/i,'스완지'],
+  [/millwall/i,'밀월'],[/blackburn/i,'블랙번'],[/derby/i,'더비'],[/preston/i,'프레스턴'],[/portsmouth/i,'포츠머스'],[/wrexham/i,'렉섬'],[/birmingham/i,'버밍엄'],
+  // 스페인
+  [/atl[eé]tico|atleti/i,'아틀레티코 마드리드'],[/athletic/i,'아틀레틱 빌바오'],[/real madrid/i,'레알 마드리드'],[/bar(ç|c)a|barcelona/i,'바르셀로나'],
+  [/real sociedad/i,'레알 소시에다드'],[/sevilla/i,'세비야'],[/valencia/i,'발렌시아'],[/villarreal/i,'비야레알'],[/betis/i,'레알 베티스'],[/celta/i,'셀타 비고'],
+  [/osasuna/i,'오사수나'],[/getafe/i,'헤타페'],[/mallorca/i,'마요르카'],[/rayo/i,'라요 바예카노'],[/alav[eé]s/i,'알라베스'],[/girona/i,'지로나'],
+  [/espanyol/i,'에스파뇰'],[/legan[eé]s/i,'레가네스'],[/las palmas/i,'라스팔마스'],[/valladolid/i,'바야돌리드'],[/elche/i,'엘체'],[/levante/i,'레반테'],
+  [/oviedo/i,'레알 오비에도'],[/c[aá]diz/i,'카디스'],[/granada/i,'그라나다'],[/almer[ií]a/i,'알메리아'],[/racing/i,'라싱 산탄데르'],[/deportivo/i,'데포르티보'],
+  // 독일
+  [/bayern/i,'바이에른 뮌헨'],[/dortmund/i,'도르트문트'],[/leverkusen/i,'레버쿠젠'],[/leipzig/i,'라이프치히'],[/frankfurt/i,'프랑크푸르트'],[/stuttgart/i,'슈투트가르트'],
+  [/freiburg/i,'프라이부르크'],[/wolfsburg/i,'볼프스부르크'],[/gladbach|m[öo]nchengladbach/i,'묀헨글라트바흐'],[/union berlin/i,'우니온 베를린'],[/werder|bremen/i,'베르더 브레멘'],
+  [/mainz/i,'마인츠'],[/augsburg/i,'아우크스부르크'],[/hoffenheim/i,'호펜하임'],[/heidenheim/i,'하이덴하임'],[/bochum/i,'보훔'],[/st\.? ?pauli/i,'장크트 파울리'],
+  [/kiel/i,'홀슈타인 킬'],[/hamburg|hsv/i,'함부르크'],[/k[öo]ln|cologne/i,'쾰른'],[/darmstadt/i,'다름슈타트'],[/hertha/i,'헤르타'],[/schalke/i,'샬케'],
+  [/d[üu]sseldorf/i,'뒤셀도르프'],[/hannover/i,'하노버'],[/n[üu]rnberg/i,'뉘른베르크'],[/elversberg/i,'엘버스베르크'],[/kaiserslautern/i,'카이저슬라우테른'],[/paderborn/i,'파더보른'],
+  // 이탈리아
+  [/inter/i,'인터 밀란'],[/milan/i,'AC 밀란'],[/juventus/i,'유벤투스'],[/napoli/i,'나폴리'],[/roma/i,'AS 로마'],[/lazio/i,'라치오'],[/atalanta/i,'아탈란타'],
+  [/fiorentina/i,'피오렌티나'],[/bologna/i,'볼로냐'],[/torino/i,'토리노'],[/udinese/i,'우디네세'],[/genoa/i,'제노아'],[/cagliari/i,'칼리아리'],[/lecce/i,'레체'],
+  [/empoli/i,'엠폴리'],[/parma/i,'파르마'],[/como/i,'코모'],[/verona/i,'엘라스 베로나'],[/monza/i,'몬차'],[/venezia/i,'베네치아'],[/sassuolo/i,'사수올로'],
+  [/pisa/i,'피사'],[/cremonese/i,'크레모네세'],[/salernitana/i,'살레르니타나'],[/frosinone/i,'프로시노네'],[/sampdoria/i,'삼프도리아'],[/palermo/i,'팔레르모'],[/spezia/i,'스페치아'],
+  // 프랑스
+  [/psg|paris saint|paris sg/i,'파리 생제르맹'],[/paris fc/i,'파리 FC'],[/marseille/i,'마르세유'],[/lyon/i,'리옹'],[/monaco/i,'모나코'],[/lille/i,'릴'],[/nice/i,'니스'],
+  [/lens/i,'랑스'],[/rennes|rennais/i,'렌'],[/brest/i,'브레스트'],[/strasbourg/i,'스트라스부르'],[/toulouse/i,'툴루즈'],[/nantes/i,'낭트'],[/montpellier/i,'몽펠리에'],
+  [/reims/i,'랭스'],[/auxerre/i,'오세르'],[/angers/i,'앙제'],[/le havre/i,'르아브르'],[/saint-?[ée]tienne/i,'생테티엔'],[/lorient/i,'로리앙'],[/metz/i,'메스'],[/clermont/i,'클레르몽'],
+];
+const KO_MLB = [[/diamondbacks/i,'애리조나'],[/braves/i,'애틀랜타'],[/orioles/i,'볼티모어'],[/red sox/i,'보스턴'],[/cubs/i,'시카고 컵스'],[/white sox/i,'시카고 화이트삭스'],
+  [/reds/i,'신시내티'],[/guardians/i,'클리블랜드'],[/rockies/i,'콜로라도'],[/tigers/i,'디트로이트'],[/astros/i,'휴스턴'],[/royals/i,'캔자스시티'],[/angels/i,'LA 에인절스'],
+  [/dodgers/i,'LA 다저스'],[/marlins/i,'마이애미'],[/brewers/i,'밀워키'],[/twins/i,'미네소타'],[/mets/i,'뉴욕 메츠'],[/yankees/i,'뉴욕 양키스'],[/athletics/i,'애슬레틱스'],
+  [/phillies/i,'필라델피아'],[/pirates/i,'피츠버그'],[/padres/i,'샌디에이고'],[/giants/i,'샌프란시스코'],[/mariners/i,'시애틀'],[/cardinals/i,'세인트루이스'],
+  [/rays/i,'탬파베이'],[/rangers/i,'텍사스'],[/blue jays/i,'토론토'],[/nationals/i,'워싱턴']];
+const KO_NBA = [[/hawks/i,'애틀랜타'],[/celtics/i,'보스턴'],[/\bnets\b/i,'브루클린'],[/hornets/i,'샬럿'],[/bulls/i,'시카고'],[/cavaliers/i,'클리블랜드'],[/mavericks/i,'댈러스'],
+  [/nuggets/i,'덴버'],[/pistons/i,'디트로이트'],[/warriors/i,'골든스테이트'],[/rockets/i,'휴스턴'],[/pacers/i,'인디애나'],[/clippers/i,'LA 클리퍼스'],[/lakers/i,'LA 레이커스'],
+  [/grizzlies/i,'멤피스'],[/heat/i,'마이애미'],[/bucks/i,'밀워키'],[/timberwolves/i,'미네소타'],[/pelicans/i,'뉴올리언스'],[/knicks/i,'뉴욕'],[/thunder/i,'오클라호마시티'],
+  [/magic/i,'올랜도'],[/76ers|sixers/i,'필라델피아'],[/suns/i,'피닉스'],[/blazers/i,'포틀랜드'],[/kings/i,'새크라멘토'],[/spurs/i,'샌안토니오'],[/raptors/i,'토론토'],
+  [/jazz/i,'유타'],[/wizards/i,'워싱턴']];
+const KO_KBO = [[/kt/i,'KT 위즈'],[/nc/i,'NC 다이노스'],[/lg/i,'LG 트윈스'],[/doosan/i,'두산 베어스'],[/kia/i,'KIA 타이거즈'],[/hanwha/i,'한화 이글스'],
+  [/samsung/i,'삼성 라이온즈'],[/lotte/i,'롯데 자이언츠'],[/ssg|landers/i,'SSG 랜더스'],[/kiwoom|heroes/i,'키움 히어로즈']];
+function ko(name, league){
+  if (!name) return '?';
+  const list = league === 'MLB' ? KO_MLB : league === 'NBA' ? KO_NBA : league === 'KBO' ? KO_KBO : KO_SOCCER;
+  for (const [re, k] of list) if (re.test(name)) return k;
+  return name;
+}
+
+// ===== 경기 데이터 (Edge Function 'sports') =====
+// NBA는 ESPN이 서버 요청을 막아서 브라우저에서 직접 불러와요 (실패하면 서버로)
+const espnScore = v => v == null ? null : typeof v === 'object' ? (v.value ?? (v.displayValue != null ? +v.displayValue : null)) : (v === '' ? null : +v);
+function espnGames(j, league){
+  return (j.events || []).map(e => {
+    const c = e.competitions?.[0] || {}, st = e.status?.type || c.status?.type || {};
+    const side = h => (c.competitors || []).find(x => x.homeAway === h) || {}, H = side('home'), A = side('away');
+    const status = /POSTPONED|CANCELED|CANCELLED|SUSPENDED/.test(st.name || '') ? 'postponed' : st.completed ? 'final' : st.state === 'in' ? 'live' : 'scheduled';
+    return {id:String(e.id), league, start:e.date, home:{id:String(H.team?.id), name:H.team?.displayName || '?'}, away:{id:String(A.team?.id), name:A.team?.displayName || '?'},
+      hs: status === 'scheduled' ? null : espnScore(H.score), as: status === 'scheduled' ? null : espnScore(A.score), status, statusText: st.description || ''};
+  });
+}
+function espnStandings(j){
+  const stat = (e, n) => (e.stats || []).find(x => x.name === n), CONF = {'Eastern Conference':'동부', 'Western Conference':'서부'};
+  return {groups: (j.children || []).map(c => ({name: CONF[c.name] || c.name, rows: (c.standings?.entries || []).map(e => ({team:{id:String(e.team?.id), name:e.team?.displayName},
+      w: stat(e,'wins')?.value ?? 0, l: stat(e,'losses')?.value ?? 0, pct: stat(e,'winPercent')?.displayValue ?? null, gb: stat(e,'gamesBehind')?.displayValue ?? null, seed: stat(e,'playoffSeed')?.value}))
+    .sort((a,b) => (a.seed ?? 99) - (b.seed ?? 99) || b.w - a.w).map((r,i) => ({rank:i+1, team:r.team, p:r.w+r.l, w:r.w, d:null, l:r.l, pts:null, pct:r.pct, gb:r.gb}))}))};
+}
+async function espnDirect(body){
+  const get = async path => { const r = await fetch('https://site.api.espn.com' + path); if (!r.ok) throw new Error('ESPN ' + r.status); return r.json(); };
+  const ymd = d => d.replace(/-/g,'');
+  if (body.kind === 'games') {
+    const gs = [...espnGames(await get(`/apis/site/v2/sports/basketball/nba/scoreboard?dates=${ymd(addDays(body.date,-1))}`), 'NBA'),
+                ...espnGames(await get(`/apis/site/v2/sports/basketball/nba/scoreboard?dates=${ymd(body.date)}`), 'NBA')];
+    const seen = new Set();
+    return gs.filter(g => kstDay(g.start) === body.date && !seen.has(g.id) && seen.add(g.id)).sort((a,b) => a.start.localeCompare(b.start));
+  }
+  if (body.kind === 'standings') return espnStandings(await get('/apis/v2/sports/basketball/nba/standings'));
+  const reg = espnGames(await get(`/apis/site/v2/sports/basketball/nba/teams/${body.team}/schedule?seasontype=2`), 'NBA');
+  return reg.some(g => g.status === 'final') ? reg
+    : [...espnGames(await get(`/apis/site/v2/sports/basketball/nba/teams/${body.team}/schedule?seasontype=2&season=${today().slice(0,4)}`), 'NBA'), ...reg];
+}
+async function sports(body){
+  const k = JSON.stringify(body);
+  if (S.sc.has(k)) return S.sc.get(k);
+  const p = (async () => {
+    if (body.league === 'NBA') { try { return await espnDirect(body); } catch(e){ /* 서버로 재시도 */ } }
+    const r = await sb.functions.invoke('sports', {body});
+    if (r.error) { let m = r.error.message; try { const j = await r.error.context.json(); m = j.error || m; } catch(e){} throw new Error(m); }
+    if (r.data?.error) throw new Error(r.data.error);
+    return r.data.data;
+  })();
+  S.sc.set(k, p); p.catch(() => S.sc.delete(k));
+  return p;
+}
+const kstTime = iso => { const d = new Date(new Date(iso).getTime() + 9*3600e3); return d.toISOString().slice(11,16); };
+const kstDay = iso => new Date(new Date(iso).getTime() + 9*3600e3).toISOString().slice(0,10);
+const addDays = (d, n) => { const t = new Date(d + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0,10); };
+const outcome = g => g.hs > g.as ? 'home' : g.hs < g.as ? 'away' : 'draw';
+const STATUS = {scheduled:'예정', live:'진행 중', final:'종료', postponed:'연기·취소'};
+
+function viewGames(){
+  const G = S.g; if (!G.date) G.date = today();
+  $('#main').innerHTML = `
+    <div class="chips" style="margin-bottom:10px">${Object.entries(LEAGUES).map(([k,l]) => `<button class="chip" data-lg="${k}" style="cursor:pointer;padding:5px 12px;${G.league===k?'background:var(--ink);color:var(--bg);border-color:var(--ink)':''}">${l}</button>`).join('')}</div>
+    <div class="row" style="justify-content:space-between;margin-bottom:12px">
+      <div class="seg"><button data-md="games" class="${G.mode==='games'?'on':''}">경기</button><button data-md="standings" class="${G.mode==='standings'?'on':''}">순위</button></div>
+      ${G.mode==='games' ? `<div class="row"><button class="btn sm" id="dp">‹</button><input type="date" id="dd" value="${G.date}"><button class="btn sm" id="dn">›</button><button class="btn sm ghost" id="dt">오늘</button></div>` : ''}
+    </div>
+    <div id="gbox"><div class="empty">불러오는 중…</div></div>`;
+  document.querySelectorAll('[data-lg]').forEach(b => b.onclick = () => { G.league = b.dataset.lg; G.open = null; render(); });
+  document.querySelectorAll('[data-md]').forEach(b => b.onclick = () => { G.mode = b.dataset.md; render(); });
+  if ($('#dp')) { $('#dp').onclick = () => { G.date = addDays(G.date, -1); G.open = null; render(); };
+    $('#dn').onclick = () => { G.date = addDays(G.date, 1); G.open = null; render(); };
+    $('#dt').onclick = () => { G.date = today(); render(); };
+    $('#dd').onchange = e => { if (e.target.value) { G.date = e.target.value; render(); } }; }
+  const box = $('#gbox'), want = JSON.stringify([G.league, G.mode, G.date]);
+  const fail = e => { if (JSON.stringify([G.league, G.mode, G.date]) === want && $('#gbox')) $('#gbox').innerHTML = `<div class="panel empty">${esc(e.message)}</div>`; };
+  if (G.mode === 'standings') sports({league:G.league, kind:'standings'}).then(st => { if ($('#gbox') === box) box.innerHTML = standingsHTML(st); }).catch(fail);
+  else sports({league:G.league, kind:'games', date:G.date}).then(gs => { if ($('#gbox') !== box) return; box.innerHTML = gamesHTML(gs); bindGames(gs); }).catch(fail);
+}
+function gamesHTML(gs){
+  if (!gs.length) return '<div class="panel empty">이 날은 경기가 없어요</div>';
+  return gs.map(g => `<div class="mcard ${g.status==='final'?'':'wait'}" style="display:block">
+    <div class="mrow" style="align-items:center">
+      <span class="muted" style="min-width:42px">${kstTime(g.start)}</span>
+      <span style="flex:1;display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:center;min-width:0">
+        <b style="text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(g.home.name)}">${esc(ko(g.home.name, g.league))} <span class="muted" style="font-weight:400;font-size:11px">홈</span></b>
+        <b class="num" style="text-align:center;min-width:56px">${g.hs ?? '-'} : ${g.as ?? '-'}</b>
+        <b style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(g.away.name)}">${esc(ko(g.away.name, g.league))}</b></span>
+      <span class="tag ${g.status==='final'?'':g.status==='live'?'win':'wait'}">${STATUS[g.status]||g.statusText}</span></div>
+    <div class="mact"><button class="btn ghost" data-an="${g.id}">${S.g.open===g.id?'분석 닫기':'분석'}</button><button class="btn ghost" data-bet="${g.id}">기록하기</button></div>
+    ${S.g.open===g.id ? `<div id="an-${g.id}" class="muted" style="padding:6px 0">분석 불러오는 중…</div>` : ''}
+  </div>`).join('');
+}
+function bindGames(gs){
+  const byId = id => gs.find(g => g.id === id);
+  document.querySelectorAll('[data-an]').forEach(b => b.onclick = () => { S.g.open = S.g.open === b.dataset.an ? null : b.dataset.an; $('#gbox').innerHTML = gamesHTML(gs); bindGames(gs); });
+  document.querySelectorAll('[data-bet]').forEach(b => b.onclick = () => { const g = byId(b.dataset.bet);
+    S.edit = {date: today() > kstDay(g.start) ? kstDay(g.start) : today(), game: SPORT(g.league) === 'soccer' ? '프로토 승부식' : S.data.settings.games[0],
+      desc: `${ko(g.home.name, g.league)} vs ${ko(g.away.name, g.league)}`, league: g.league, folders: 1, result: 'wait', pick: '',
+      match: {league:g.league, id:g.id, date:kstDay(g.start), home:ko(g.home.name, g.league), away:ko(g.away.name, g.league)}};
+    S.view = 'list'; S.month = S.edit.date.slice(0,7); render(); window.scrollTo(0,0); });
+  const g = S.g.open && byId(S.g.open);
+  if (g) Promise.all([sports({league:g.league, kind:'team', team:g.home.id}), sports({league:g.league, kind:'team', team:g.away.id})])
+    .then(([hg, ag]) => { const el = $('#an-' + g.id); if (!el) return; el.outerHTML = analysisHTML(g, hg, ag);
+      // 언오버 기준점·핸디캡을 바꾸면 그 자리에서 다시 계산
+      const P = predict(g, teamForm(g.home.id, hg, g.start), teamForm(g.away.id, ag, g.start));
+      if (P) document.querySelectorAll(`[data-pl="${g.id}"],[data-ph="${g.id}"]`).forEach(i => i.oninput = () => {
+        const sk = g.league + ':' + g.id, st = S.g.pred[sk] = S.g.pred[sk] || {};
+        if (i.dataset.pl) { st.line = i.value; $(`[data-po="${g.id}"]`).innerHTML = ouTxt(P, i.value); }
+        else { st.hc = i.value; $(`[data-pc="${g.id}"]`).innerHTML = hcTxt(g, P, i.value); } }); })
+    .catch(e => { const el = $('#an-' + g.id); if (el) el.textContent = e.message; });
+}
+// 팀 기준 성적: 최근 5경기, 이번 시즌 홈/원정, 득실 평균
+function teamForm(teamId, games, before){
+  const done = games.filter(x => x.status === 'final' && x.start < before).sort((a,b) => a.start.localeCompare(b.start));
+  const res = x => { const home = x.home.id === teamId, f = home ? x.hs : x.as, a = home ? x.as : x.hs; return {r: f > a ? 'W' : f < a ? 'L' : 'D', f, a, home, opp: home ? x.away : x.home}; };
+  const all = done.map(res), rec = l => ({w: l.filter(x => x.r==='W').length, d: l.filter(x => x.r==='D').length, l: l.filter(x => x.r==='L').length});
+  const avg = (l, k) => l.length ? (l.reduce((s,x) => s + (+x[k]||0), 0) / l.length).toFixed(1) : '-';
+  return {last5: all.slice(-5), all, total: rec(all), home: rec(all.filter(x => x.home)), away: rec(all.filter(x => !x.home)), gf: avg(all,'f'), ga: avg(all,'a')};
+}
+// ===== 통계 예측: 시즌 득실(홈/원정 나눠서) + 최근 10경기를 섞어 예상 점수를 내고, 확률로 바꿔요 =====
+const normCdf = z => { const t = 1 / (1 + 0.2316419 * Math.abs(z)), d = 0.3989423 * Math.exp(-z * z / 2);
+  const p = d * t * (0.3193815 + t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274)))); return z > 0 ? 1 - p : p; };
+const pois = (k, l) => { let p = Math.exp(-l); for (let i = 1; i <= k; i++) p *= l / i; return p; };
+const SPREAD = {basketball:{m:12.5, t:18}, baseball:{m:4.3, t:4.4}};   // 점수차·총점의 흔한 흔들림(표준편차)
+function predict(g, H, A){
+  const sp = SPORT(g.league), mean = (l, k) => l.length ? l.reduce((s,x) => s + (+x[k]||0), 0) / l.length : null;
+  // 홈팀은 홈경기 기록, 원정팀은 원정경기 기록 위주 (경기 수가 적으면 전체 기록으로)
+  const side = (T, home) => { const l = T.all.filter(x => x.home === home); return l.length >= 4 ? l : T.all; };
+  const blend = (T, home, k) => { const s = mean(side(T, home), k), rc = mean(T.all.slice(-10), k); return s == null ? null : rc == null ? s : s * 0.6 + rc * 0.4; };
+  const hF = blend(H, true, 'f'), hA = blend(H, true, 'a'), aF = blend(A, false, 'f'), aA = blend(A, false, 'a');
+  if ([hF, hA, aF, aA].some(v => v == null)) return null;
+  const eh = (hF + aA) / 2, ea = (aF + hA) / 2, n = Math.min(H.all.length, A.all.length);
+  if (sp === 'soccer') {
+    let ph = 0, pd = 0, pa = 0; const tot = Array(16).fill(0);
+    for (let i = 0; i < 10; i++) for (let j = 0; j < 10; j++) { const p = pois(i, eh) * pois(j, ea); if (i > j) ph += p; else if (i === j) pd += p; else pa += p; tot[Math.min(i + j, 15)] += p; }
+    return {sp, eh, ea, n, ph, pd, pa, over: line => tot.reduce((s, p, k) => s + (k > line ? p : 0), 0),
+      cover: h => { let c = 0; for (let i = 0; i < 10; i++) for (let j = 0; j < 10; j++) if (i + h > j) c += pois(i, eh) * pois(j, ea); return c; }, defLine: 2.5};
+  }
+  const sd = SPREAD[sp], ph = normCdf((eh - ea) / sd.m);
+  return {sp, eh, ea, n, ph, pd: 0, pa: 1 - ph, over: line => 1 - normCdf((line - (eh + ea)) / sd.t), cover: h => normCdf((eh - ea + h) / sd.m),
+    defLine: Math.floor(eh + ea) + 0.5};
+}
+const pc = v => Math.round(v * 100) + '%';
+const ouTxt = (P, line) => { if (line === '' || isNaN(+line)) return '<span class="muted">기준점을 넣어주세요</span>'; const ov = P.over(+line);
+  return `→ 오버 <b style="color:var(--ink)">${pc(ov)}</b> · 언더 <b style="color:var(--ink)">${pc(1 - ov)}</b>`; };
+const hcTxt = (g, P, hc) => { if (hc === '' || isNaN(+hc)) return '<span class="muted">숫자를 넣으면 핸디 적용 승 확률이 나와요 (홈팀이 약하면 +)</span>';
+  const cv = P.cover(+hc), home = esc(ko(g.home.name, g.league)), away = esc(ko(g.away.name, g.league));
+  return `→ ${home} ${+hc > 0 ? '+' : ''}${+hc} 핸디승 <b style="color:var(--ink)">${pc(cv)}</b> · ${away} <b style="color:var(--ink)">${pc(1 - cv)}</b>`; };
+function predictHTML(g, P){
+  if (!P) return '<div class="muted" style="margin-top:10px">🔮 예측: 이번 시즌 기록이 부족해요</div>';
+  const home = esc(ko(g.home.name, g.league)), away = esc(ko(g.away.name, g.league));
+  const st = S.g.pred = S.g.pred || {}, key = g.id, sk = g.league + ':' + g.id, line = st[sk]?.line ?? P.defLine, hc = st[sk]?.hc ?? '';
+  const dec = P.sp === 'soccer' ? 1 : 1, fx = v => P.sp === 'soccer' ? v.toFixed(1) : v.toFixed(dec);
+  const best = [['홈승', P.ph], ...(P.sp === 'soccer' ? [['무', P.pd]] : []), ['원정승', P.pa]].sort((a,b) => b[1] - a[1])[0];
+  const conf = P.n < 8 ? '표본 적음' : Math.abs(best[1] - 0.5) < 0.08 && P.sp !== 'soccer' ? '박빙' : '';
+  const bar = `<div style="display:flex;height:10px;border-radius:6px;overflow:hidden;margin:6px 0 4px;background:var(--line)">
+      <i style="width:${P.ph*100}%;background:var(--accent)"></i>${P.sp === 'soccer' ? `<i style="width:${P.pd*100}%;background:var(--muted)"></i>` : ''}<i style="width:${P.pa*100}%;background:#c58b4a"></i></div>`;
+  return `<div style="margin-top:12px;padding-top:10px;border-top:1px dashed var(--line)">
+    <div><b style="color:var(--ink)">🔮 통계 예측</b> <span class="muted">${conf ? `· ${conf}` : ''} · 두 팀 이번 시즌 ${P.n}경기 이상 기준</span></div>
+    <div class="row" style="justify-content:space-between;margin-top:6px"><span>${home} <b style="color:var(--ink)">${pc(P.ph)}</b></span>${P.sp === 'soccer' ? `<span>무 <b style="color:var(--ink)">${pc(P.pd)}</b></span>` : ''}<span>${away} <b style="color:var(--ink)">${pc(P.pa)}</b></span></div>
+    ${bar}
+    <div>예상 스코어 <b style="color:var(--ink)">${fx(P.eh)} : ${fx(P.ea)}</b> · 예상 총점 ${fx(P.eh + P.ea)} → 예측 <b style="color:var(--ink)">${best[0] === '홈승' ? home + ' 승' : best[0] === '원정승' ? away + ' 승' : '무승부'}</b></div>
+    <div class="row" style="gap:8px;margin-top:8px;align-items:center">
+      <span>언오버 기준</span><input data-pl="${key}" type="number" step="0.5" value="${line}" style="width:90px">
+      <span data-po="${key}">${ouTxt(P, line)}</span></div>
+    <div class="row" style="gap:8px;margin-top:6px;align-items:center">
+      <span>핸디캡 (홈 기준)</span><input data-ph="${key}" type="number" step="0.5" value="${esc(hc)}" placeholder="예: -1.5" style="width:90px">
+      <span data-pc="${key}">${hcTxt(g, P, hc)}</span></div>
+    <div class="muted" style="font-size:11px;margin-top:6px">시즌 홈·원정 득실과 최근 10경기만으로 낸 숫자예요. 부상·선발·일정은 반영 안 돼서 참고용으로만 보세요.</div>
+  </div>`;
+}
+function analysisHTML(g, hg, ag){
+  const soccer = SPORT(g.league) === 'soccer', H = teamForm(g.home.id, hg, g.start), A = teamForm(g.away.id, ag, g.start);
+  const recTxt = r => soccer ? `${r.w}승 ${r.d}무 ${r.l}패` : `${r.w}승 ${r.l}패`;
+  const chip = x => `<span class="tag ${x.r==='W'?'win':x.r==='L'?'lose':''}" title="${x.home?'홈':'원정'} vs ${esc(ko(x.opp.name, g.league))} ${x.f}:${x.a}">${x.r==='W'?'승':x.r==='L'?'패':'무'}</span>`;
+  const h2h = H.all.filter(x => x.opp.id === g.away.id);
+  const col = (name, T, side) => `<div style="flex:1;min-width:220px">
+    <b style="color:var(--ink)">${esc(ko(name, g.league))}</b> <span class="muted">${side}</span>
+    <div style="margin:6px 0">최근 5경기 ${T.last5.length ? T.last5.map(chip).join(' ') : '-'}</div>
+    <div>시즌 ${recTxt(T.total)} · 홈 ${recTxt(T.home)} · 원정 ${recTxt(T.away)}</div>
+    <div>평균 ${soccer?'득점':'득점'} ${T.gf} · 실점 ${T.ga}</div></div>`;
+  return `<div style="padding:10px 0 4px;border-top:1px solid var(--line);margin-top:8px;color:var(--muted2);font-size:13px">
+    <div class="row" style="align-items:flex-start;gap:18px">${col(g.home.name, H, '홈')}${col(g.away.name, A, '원정')}</div>
+    <div style="margin-top:8px">이번 시즌 맞대결 ${h2h.length ? `${esc(ko(g.home.name, g.league))} 기준 ${recTxt({w:h2h.filter(x=>x.r==='W').length, d:h2h.filter(x=>x.r==='D').length, l:h2h.filter(x=>x.r==='L').length})} — ` + h2h.slice(-5).map(x => `${x.home?'홈':'원정'} ${x.f}:${x.a}`).join(', ') : '기록 없음'}</div>
+    <div class="pred-box">${predictHTML(g, predict(g, H, A))}</div>
+  </div>`;
+}
+function standingsHTML(st){
+  const soccer = SPORT(S.g.league) === 'soccer';
+  if (!st.groups?.length || !st.groups.some(g => g.rows.length)) return '<div class="panel empty">순위 정보가 없어요</div>';
+  return st.groups.map(gr => `<div class="panel">${gr.name?`<h2>${esc(gr.name)}</h2>`:''}<div class="tbl" style="border:0"><table>
+    <tr><th>#</th><th>팀</th><th class="num">경기</th><th class="num">승</th>${soccer?'<th class="num">무</th>':''}<th class="num">패</th>
+      ${soccer?'<th class="num">승점</th><th class="num">득실</th>':'<th class="num">승률</th>'}${S.g.league==='MLB'?'<th class="num">게임차</th>':''}</tr>
+    ${gr.rows.map(r => `<tr><td>${r.rank}</td><td title="${esc(r.team.name)}">${esc(ko(r.team.name, S.g.league))}</td><td class="num">${r.p}</td><td class="num">${r.w}</td>${soccer?`<td class="num">${r.d}</td>`:''}<td class="num">${r.l}</td>
+      ${soccer?`<td class="num"><b>${r.pts}</b></td><td class="num">${esc(r.gb||'')}</td>`:`<td class="num">${esc(r.pct??'')}</td>`}${S.g.league==='MLB'?`<td class="num">${esc(r.gb??'')}</td>`:''}</tr>`).join('')}
+  </table></div></div>`).join('');
+}
+
+// 단폴 + 경기 연결 + 내 선택이 있는 대기 기록은 경기가 끝나면 자동으로 결과 반영
+async function autoJudge(){
+  if (S.autoDone) return; S.autoDone = true;
+  const pend = S.data.bets.filter(b => b.result === 'wait' && b.match && b.pick && (b.folders||1) === 1 && b.match.date <= today());
+  if (!pend.length) return;
+  const upd = [], needPay = [];
+  for (const b of pend) {
+    try {
+      const gs = await sports({league:b.match.league, kind:'games', date:b.match.date});
+      const g = gs.find(x => x.id === b.match.id);
+      if (!g) continue;
+      if (g.status === 'postponed') { upd.push({...b, result:'refund', payout:0, memo:(b.memo?b.memo+' · ':'')+'경기 연기·취소'}); continue; }
+      if (g.status !== 'final') continue;
+      const win = outcome(g) === b.pick;
+      if (win && !b.odds) { needPay.push(b); continue; }
+      upd.push({...b, result: win ? 'win' : 'lose', payout: win ? Math.floor(b.stake * b.odds / 10) * 10 : 0,
+        memo: (b.memo ? b.memo + ' · ' : '') + `${g.hs}:${g.as}`});
+    } catch(e){ /* 데이터 못 불러오면 다음에 */ }
+  }
+  if (upd.length) await save(upd, [], `경기 결과로 ${upd.length}건을 자동 반영했어요`);
+  if (needPay.length) toast(`${needPay.length}건은 적중인데 배당률이 없어서 직접 당첨금을 넣어주세요`);
+}
+
+// ===== 뉴스 (ESPN, 영어) =====
+const ESPN_PATH = {EPL:'soccer/eng.1', LALIGA:'soccer/esp.1', BUNDES:'soccer/ger.1', SERIEA:'soccer/ita.1', LIGUE1:'soccer/fra.1', MLB:'baseball/mlb', NBA:'basketball/nba'};
+const NEWS_TAGS = {
+  injury: [/injur|ruled out|sidelined|hamstring|knee|ankle|groin|calf|thigh|concussion|surgery|fitness (test|doubt)|out for|day-to-day|injured list|\bIL\b|setback|return(s|ing)? from/i, '부상'],
+  transfer: [/transfer|sign(s|ed|ing)\b|\bdeal\b|loan|\bbid\b|joins|move to|contract|extension|free agent|trade[ds]?\b|acquire|release clause|fee/i, '이적·계약'],
+  ban: [/suspend|suspension|\bban(ned)?\b|red card|disciplin/i, '징계'],
+};
+const tagsOf = a => Object.entries(NEWS_TAGS).filter(([, [re]]) => re.test(`${a.headline} ${a.description}`)).map(([k]) => k);
+const INJ_STATUS = {'Out':'결장', 'Day-To-Day':'출전 미정', 'Questionable':'출전 불확실', 'Doubtful':'결장 유력', 'Probable':'출전 유력', 'Suspension':'징계',
+  '10-Day-IL':'10일 IL', '15-Day-IL':'15일 IL', '60-Day-IL':'60일 IL', '7-Day-IL':'7일 IL'};
+const BODY = {Knee:'무릎', Ankle:'발목', Hamstring:'햄스트링', Back:'허리', Shoulder:'어깨', Foot:'발', Hip:'엉덩이', Groin:'사타구니', Calf:'종아리', Wrist:'손목',
+  Hand:'손', Elbow:'팔꿈치', Finger:'손가락', Thumb:'엄지', Achilles:'아킬레스건', Concussion:'뇌진탕', Illness:'질병', Oblique:'옆구리', Quadriceps:'대퇴사두',
+  Toe:'발가락', Neck:'목', Rib:'갈비뼈', Abdomen:'복부', Forearm:'전완', Lat:'광배근', Leg:'다리', Shin:'정강이', Thigh:'허벅지', Head:'머리', Chest:'가슴', Personal:'개인 사유', 'Not Injury Related':'부상 외'};
+async function espnGet(path){
+  try { const r = await fetch('https://site.api.espn.com' + path); if (!r.ok) throw new Error('ESPN ' + r.status); return await r.json(); }
+  catch(e){ return await sports({league:'ESPN', kind:'raw', path}); }   // 브라우저에서 막히면 서버로
+}
+function viewNews(){
+  const N = S.n;
+  const leagues = Object.keys(ESPN_PATH);
+  if (!leagues.includes(N.league)) N.league = 'EPL';
+  const hasInj = N.league === 'NBA' || N.league === 'MLB';
+  if (!hasInj) N.mode = 'news';
+  $('#main').innerHTML = `
+    <div class="chips" style="margin-bottom:10px">${leagues.map(k => `<button class="chip" data-nl="${k}" style="cursor:pointer;padding:5px 12px;${N.league===k?'background:var(--ink);color:var(--bg);border-color:var(--ink)':''}">${LEAGUES[k]}</button>`).join('')}</div>
+    <div class="row" style="justify-content:space-between;margin-bottom:12px">
+      <div class="row">
+        ${hasInj ? `<div class="seg"><button data-nm="news" class="${N.mode==='news'?'on':''}">뉴스</button><button data-nm="inj" class="${N.mode==='inj'?'on':''}">부상자 명단</button></div>` : ''}
+        ${N.mode==='news' ? `<div class="seg">${[['all','전체'],['injury','부상'],['transfer','이적·계약'],['ban','징계']].map(([k,l]) => `<button data-nt="${k}" class="${N.tag===k?'on':''}">${l}</button>`).join('')}</div>` : ''}
+      </div>
+      <input id="nq" placeholder="팀·선수 검색 (예: 토트넘, Son)" value="${esc(N.q)}" style="min-width:200px">
+    </div>
+    <div id="nbox"><div class="empty">불러오는 중…</div></div>
+    <p class="muted" style="margin-top:12px">출처: ESPN · 기사는 영어 원문이에요. 제목을 누르면 원문이 새 창으로 열려요.</p>`;
+  document.querySelectorAll('[data-nl]').forEach(b => b.onclick = () => { N.league = b.dataset.nl; render(); });
+  document.querySelectorAll('[data-nm]').forEach(b => b.onclick = () => { N.mode = b.dataset.nm; render(); });
+  document.querySelectorAll('[data-nt]').forEach(b => b.onclick = () => { N.tag = b.dataset.nt; render(); });
+  let qt; $('#nq').oninput = e => { clearTimeout(qt); qt = setTimeout(() => { N.q = e.target.value.trim(); draw(); }, 250); };
+  const box = $('#nbox'), path = ESPN_PATH[N.league];
+  const key = N.league + N.mode;
+  let data = null;
+  const draw = () => { if (!data || $('#nbox') !== box) return; box.innerHTML = N.mode === 'inj' ? injHTML(data) : newsHTML(data); };
+  const load = N.mode === 'inj' ? espnGet(`/apis/site/v2/sports/${path}/injuries`) : espnGet(`/apis/site/v2/sports/${path}/news?limit=40`);
+  load.then(j => { data = j; if (S._nkey !== key) S._nkey = key; draw(); })
+      .catch(e => { if ($('#nbox') === box) box.innerHTML = `<div class="panel empty">${esc(e.message)}</div>`; });
+}
+const matchQ = (q, ...texts) => { if (!q) return true; const t = texts.join(' ').toLowerCase(); return q.toLowerCase().split(/\s+/).every(w => t.includes(w)); };
+function ago(iso){
+  const m = Math.round((Date.now() - new Date(iso)) / 60000);
+  return m < 60 ? `${Math.max(1,m)}분 전` : m < 1440 ? `${Math.round(m/60)}시간 전` : `${Math.round(m/1440)}일 전`;
+}
+function newsHTML(j){
+  const N = S.n;
+  const list = (j.articles || []).filter(a => a.headline).map(a => {
+    const teams = (a.categories || []).filter(c => c.type === 'team').map(c => c.description || c.team?.description || '').filter(Boolean);
+    return {...a, tags: tagsOf(a), teams, teamsKo: teams.map(t => ko(t, N.league))};
+  }).filter(a => (N.tag === 'all' || a.tags.includes(N.tag)) && matchQ(N.q, a.headline, a.description, ...a.teams, ...a.teamsKo));
+  if (!list.length) return '<div class="panel empty">조건에 맞는 뉴스가 없어요</div>';
+  return list.map(a => `<div class="mcard" style="display:block;cursor:default">
+    <div class="row" style="gap:12px;align-items:flex-start;flex-wrap:nowrap">
+      ${a.images?.[0]?.url ? `<img src="${esc(a.images[0].url)}" alt="" loading="lazy" style="width:96px;height:64px;object-fit:cover;border-radius:8px;flex:none">` : ''}
+      <div style="min-width:0">
+        <a href="${esc(a.links?.web?.href || '#')}" target="_blank" rel="noopener" style="color:var(--ink);font-weight:600;text-decoration:none">${esc(a.headline)}</a>
+        <div class="muted" style="margin-top:3px">${esc(a.description || '')}</div>
+        <div class="msub">${a.tags.map(t => `<span class="tag ${t==='injury'?'lose':t==='transfer'?'win':'wait'}">${NEWS_TAGS[t][1]}</span>`).join('')}
+          ${a.teamsKo.slice(0,3).map(t => `<span class="tag">${esc(t)}</span>`).join('')}<span>${a.published ? ago(a.published) : ''}</span></div>
+      </div></div></div>`).join('');
+}
+function injHTML(j){
+  const N = S.n;
+  const teams = (j.injuries || []).map(t => ({name: t.displayName, ko: ko(t.displayName, N.league),
+    rows: (t.injuries || []).filter(i => matchQ(N.q, t.displayName, ko(t.displayName, N.league), i.athlete?.displayName))})).filter(t => t.rows.length);
+  if (!teams.length) return '<div class="panel empty">부상자 정보가 없어요</div>';
+  const part = d => { if (!d) return ''; const b = BODY[d.type] || d.type || ''; const side = d.side === 'Left' ? '왼쪽 ' : d.side === 'Right' ? '오른쪽 ' : ''; return side + b + (d.detail ? ` (${d.detail})` : ''); };
+  return teams.map(t => `<div class="panel"><h2>${esc(t.ko)} <small>${t.rows.length}명</small></h2>
+    ${t.rows.map(i => `<div class="mrow" style="padding:7px 0;border-bottom:1px solid var(--line);align-items:center">
+      <span style="min-width:0"><b>${esc(i.athlete?.displayName || '')}</b> <span class="muted">${esc(i.athlete?.position?.abbreviation || '')}</span>
+        <div class="muted">${esc(part(i.details))}${i.shortComment ? ` · <span title="${esc(i.longComment || '')}">${esc(i.shortComment.length > 90 ? i.shortComment.slice(0, 90) + '…' : i.shortComment)}</span>` : ''}</div></span>
+      <span style="text-align:right;white-space:nowrap"><span class="tag ${/Out|IL/.test(i.status)?'lose':'wait'}">${esc(INJ_STATUS[i.status] || i.status || '')}</span>
+        ${i.details?.returnDate ? `<div class="muted">복귀 예상 ${i.details.returnDate.slice(5).replace('-','/')}</div>` : ''}</span></div>`).join('')}
+  </div>`).join('');
+}
+
+// ===== 내 기록 분석 =====
+function analysisPanel(list, Y){
+  const done = list.filter(b => b.result !== 'wait');
+  if (!done.length) return '';
+  const bucket = (title, keyFn, order) => {
+    const m = new Map(); done.forEach(b => { const k = keyFn(b); if (!m.has(k)) m.set(k, []); m.get(k).push(b); });
+    const rows = [...m.entries()].map(([k, l]) => ({k, ...stats(l)})).sort((a,b) => order ? order.indexOf(a.k) - order.indexOf(b.k) : b.stake - a.stake);
+    return `<div class="panel"><h2>${title} <small>${Y}년 · 결과 나온 기록만</small></h2><div class="tbl" style="border:0"><table>
+      <tr><th>구분</th><th class="num">건수</th><th class="num">구매</th><th class="num">손익</th><th class="num">적중률</th><th class="num">수익률</th></tr>
+      ${rows.map(r => `<tr><td>${esc(r.k)}</td><td class="num">${r.count}</td><td class="num">${won(r.stake)}</td><td class="num ${pm(r.profit)}">${signed(r.profit)}</td>
+        <td class="num">${r.judged?r.hit.toFixed(0)+'%':'-'}</td><td class="num ${pm(r.roi)}">${r.roi.toFixed(1)}%</td></tr>`).join('')}
+    </table></div></div>`;
+  };
+  const oddsB = ['배당 없음','1.5 미만','1.5~2','2~3','3~5','5~10','10 이상'];
+  const ob = b => !b.odds ? oddsB[0] : b.odds < 1.5 ? oddsB[1] : b.odds < 2 ? oddsB[2] : b.odds < 3 ? oddsB[3] : b.odds < 5 ? oddsB[4] : b.odds < 10 ? oddsB[5] : oddsB[6];
+  const fb = b => { const n = b.folders || 1; return n >= 5 ? '5폴더 이상' : n + '폴더'; };
+  return `<h2 style="font-size:16px;margin:24px 0 10px">내 기록 분석</h2>`
+    + bucket('리그별', b => LEAGUES[b.league || b.match?.league] || (b.league==='ETC'?'기타':'리그 미지정'))
+    + bucket('배당 구간별', ob, oddsB)
+    + bucket('폴더 수별', fb, ['1폴더','2폴더','3폴더','4폴더','5폴더 이상']);
+}
+
+if (!sb) $('#app').innerHTML = '<div class="panel login">config.js 설정이 필요해요</div>'; else renderLogin();
+</script>
+<script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});</script>
+</body>
+</html>
