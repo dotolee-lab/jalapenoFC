@@ -999,6 +999,11 @@
   .lgCtrl button{font-size:13px;padding:9px 4px}
   .lgCtrl .whistle.over{background:var(--danger);color:#fff;border-color:var(--danger)}
   .lgDone{font-size:13px;color:var(--muted);font-weight:600}
+  .lgOpp{display:flex;gap:8px;align-items:center;margin:6px 0 4px}.lgOpp b{font-size:13px;flex:none}.lgOpp input{flex:1;min-width:0}
+  .lgQsum{margin:2px 0 6px;font-size:13px;color:var(--muted)}.lgQsum b{color:var(--text)}
+  .lgTn{font-size:15px;display:block;text-align:center}
+  .lgRes .tot{border-top:2px solid var(--line);font-weight:800}
+  .mQs{grid-column:1/-1;font-size:12px;color:var(--muted);text-align:center;margin-top:2px}
   .lgMin{font-variant-numeric:tabular-nums;font-weight:800;color:var(--muted);font-size:12px;margin-right:4px}
   .lgFoot{display:flex;justify-content:space-between;gap:8px;margin-top:10px;flex-wrap:wrap}
   /* ---------- 등급 잠금 ---------- */
@@ -2711,7 +2716,7 @@ const evName = id => id == null ? null : (typeof id === 'string' && id.startsWit
 function matchEvHtml(g){
   const ev = Array.isArray(g.events) ? g.events : [];
   if(!ev.length) return '';
-  const side = t => ev.filter(e=>e.t === t).map(e=>`<span class="gEv${e.s == null ? ' og' : ''}">${e.m ? `<span class="lgMin">${esc(e.m)}</span>` : ''}${e.s == null ? OG_BALL : '⚽'} ${e.s == null ? '<i>상대 자책골</i>' : `<b>${esc(evName(e.s))}</b>`}${e.a != null ? ` <small>👟 ${esc(evName(e.a))}</small>` : ''}</span>`).join('');
+  const side = t => ev.filter(e=>e.t === t).map(e=>e.opp ? `<span class="gEv">${e.m ? `<span class="lgMin">${esc(e.m)}</span>` : ''}⚽</span>` : `<span class="gEv${e.s == null ? ' og' : ''}">${e.m ? `<span class="lgMin">${esc(e.m)}</span>` : ''}${e.s == null ? OG_BALL : '⚽'} ${e.s == null ? '<i>상대 자책골</i>' : `<b>${esc(evName(e.s))}</b>`}${e.a != null ? ` <small>👟 ${esc(evName(e.a))}</small>` : ''}</span>`).join('');
   return `<div class="mEv"><div class="h">${side(g.home)}</div><div></div><div class="a">${side(g.away)}</div></div>`;
 }
 let histYear = null;
@@ -2765,25 +2770,30 @@ function renderHistory(){
   const topG = Math.max(0, ...rows.map(r=>r.goals));
   const scorers = topG ? rows.filter(r=>r.goals===topG).map(r=>esc(r.name)) : [];
 
+  // 축구 매치: 상대팀 이름·쿼터별 점수 (기록일지에서 등록한 meta)
+  const metaOf = g => (Array.isArray(g.events) ? g.events : []).find(e=>e.k === 'meta');
+  const dayMeta = dayGames.map(metaOf).find(Boolean);
+  const tl = t => dayMeta?.opp ? (t === 'A' ? '할라피뇨' : esc(dayMeta.opp)) : t + '팀';
   const M_SHOW = 3;                                    // 처음엔 3경기만, 나머지는 펼치기
   const matchesHtml = dayGames.length ? `<div class="matches${matchesOpen ? ' open' : ''}">${dayGames.map((g,i)=>{
       const hw = g.home_score > g.away_score, aw = g.away_score > g.home_score;
-      return `<div class="match${i >= M_SHOW ? ' mExtra' : ''}"><span class="mno">${i+1}경기</span>
-        <span class="mt ${hw?'win':''}">${g.home}팀</span>
+      const mt = metaOf(g);
+      return `<div class="match${i >= M_SHOW ? ' mExtra' : ''}"><span class="mno">${mt ? '경기' : `${i+1}경기`}</span>
+        <span class="mt ${hw?'win':''}">${tl(g.home)}</span>
         <span class="sc"><b class="${hw?'win':''}">${g.home_score}</b> : <b class="${aw?'win':''}">${g.away_score}</b></span>
-        <span class="mt ${aw?'win':''}">${g.away}팀</span>${matchEvHtml(g)}</div>`;
+        <span class="mt ${aw?'win':''}">${tl(g.away)}</span>${mt?.qs?.length ? `<div class="mQs">${mt.qs.map((q, k)=>`${k + 1}Q ${q[0]}-${q[1]}`).join(' · ')}</div>` : ''}${matchEvHtml(g)}</div>`;
     }).join('')}</div>${dayGames.length > M_SHOW ? `<button class="ghost small matchMore">${matchesOpen ? '접기 ▲' : `경기 결과 더보기 (${dayGames.length - M_SHOW}경기 더) ▼`}</button>` : ''}` : '<p class="muted">입력된 경기 결과가 없어요.</p>';
 
-  const tableHtml = dayGames.length ? `<div class="tablewrap"><table class="stdg">
+  const tableHtml = dayGames.length && !dayMeta?.opp ? `<div class="tablewrap"><table class="stdg">
       <thead><tr><th>순위</th><th>팀</th><th>경기</th><th>승</th><th>무</th><th>패</th><th>득점</th><th>실점</th><th>승점</th></tr></thead>
-      <tbody>${table.map((s,i)=>`<tr><td>${i+1}</td><td><b>${s.team}팀</b></td><td>${s.gp}</td><td>${s.w}</td><td>${s.d}</td><td>${s.l}</td><td>${s.gf}</td><td>${s.ga}</td><td class="hl">${s.pts}</td></tr>`).join('')}</tbody>
+      <tbody>${table.map((s,i)=>`<tr><td>${i+1}</td><td><b>${tl(s.team)}</b></td><td>${s.gp}</td><td>${s.w}</td><td>${s.d}</td><td>${s.l}</td><td>${s.gf}</td><td>${s.ga}</td><td class="hl">${s.pts}</td></tr>`).join('')}</tbody>
     </table></div><p class="muted" style="margin:6px 0 0">승 3점 · 무 1점</p>` : '';
 
   const groups = [...teamSet.map(t=>[t, rows.filter(r=>r.team===t)]), ['', rows.filter(r=>!r.team)]].filter(([,list])=>list.length);
   const rostersHtml = groups.length ? `<div class="teams">${groups.map(([t, list])=>{
       const st = table.find(s=>s.team===t);
       const members = list.slice().sort((a,b)=>b.goals-a.goals || b.assists-a.assists || a.name.localeCompare(b.name,'ko'));
-      return `<div class="team"><h3><span>${t ? t+'팀' : '팀 미정'} (${list.length}명)</span>${st && st.gp ? `<span class="muted" style="font-weight:500">${st.w}승 ${st.d}무 ${st.l}패</span>` : ''}</h3>
+      return `<div class="team"><h3><span>${t ? tl(t) : '팀 미정'} (${list.length}명)</span>${st && st.gp ? `<span class="muted" style="font-weight:500">${st.w}승 ${st.d}무 ${st.l}패</span>` : ''}</h3>
         <ul class="roster">${members.map(r=>`<li>${avatar(r.name,'sm')}<span class="nm">${nameLink(r.player_id, r.name)}<small>${esc(r.pos.join('·'))}</small></span>
           <span class="tags">${r.goals ? `<span class="tag g">⚽ ${r.goals}</span>` : ''}${r.assists ? `<span class="tag a" title="어시스트">👟 ${r.assists}</span>` : ''}${r.mvp ? '<span class="tag m">MOM</span>' : ''}</span></li>`).join('')}</ul></div>`;
     }).join('')}</div>` : '<p class="muted">출석 기록이 없어요.</p>';
@@ -3437,7 +3447,7 @@ startApp();
 
 /* ===================== 선수 로그인 (비밀번호 4자리) · 참석 투표 ===================== */
 const PL_TOKEN_KEY = 'jfc-player-token';
-const APP_VERSION = '2026.12.11-1';   // 화면이 최신인지 확인용 (내 이름 → 메뉴 맨 아래)
+const APP_VERSION = '2026.12.11-2';   // 화면이 최신인지 확인용 (내 이름 → 메뉴 맨 아래)
 let plToken = store.get(PL_TOKEN_KEY), mePid = null;
 let bonds = [], bondsMissing = false;
 let vChanges = [], lateMissing = false;   // 이번 경기 '마감 후 변경' 내역   // 이번 경기 '같은 팀 묶기' [{a, b}]
@@ -3811,6 +3821,14 @@ function logTeams(){
   const out = {};
   const day = days.find(d=>d.played_on === logDate);
   const asLog = p => p.isGuest ? {...p, guest: true} : p;
+  // 축구: 공개한 라인업 판 기준 (매치 = 우리 vs 상대팀, 자체전 = A vs B)
+  if(SPORT === 'soccer' && LU.pub && LU.date === logDate){
+    const d = LU.pub, add = (k, id)=>{ const p = players.find(x=>x.id === id); if(p && !(out[k] ||= []).some(x=>x.id === id)) out[k].push(asLog(p)); };
+    if(d.mode === 'self') ['A', 'B'].forEach(k=>{ out[k] ||= []; [...d.self[k].xi, ...(d.self[k].subs || [])].forEach(id=>id != null && add(k, id)); });
+    else { d.match.games.forEach(g=>g.xi.forEach(id=>id != null && add('A', id))); out.B = []; }
+    Object.values(out).forEach(a=>a.sort((x,y)=>x.name.localeCompare(y.name,'ko')));
+    return {teams: out, from: 'lineup', smode: d.mode};
+  }
   if(day) statsAll.filter(r=>r.day_id === day.id && r.team).forEach(r=>{ const p = players.find(x=>x.id === r.player_id); if(p) (out[r.team] ||= []).push(asLog(p)); });
   let from = 'day';
   if(Object.keys(out).length < 2 && publishedRow){
@@ -3820,7 +3838,9 @@ function logTeams(){
   // 공개된 팀 구성의 게스트도 같은 팀에 넣음
   if(publishedRow) unpack(publishedRow.teams).teams.forEach((t, i)=>t.forEach(x=>{ if(x[3]) (out[TEAM_LETTERS[i]] ||= []).push({id: 'g:' + x[0], name: String(x[0]), guest: true}); }));
   Object.values(out).forEach(a=>a.sort((x,y)=>(!!x.guest - !!y.guest) || x.name.localeCompare(y.name,'ko')));
-  return {teams: out, from};
+  let smode = null;
+  if(SPORT === 'soccer'){ if(out.A && !out.B){ out.B = []; smode = 'match'; } else smode = 'self'; }   // 매치를 등록한 날: 우리 팀(A)만 있음
+  return {teams: out, from, smode};
 }
 // 다음 경기 팀: 처음 한 바퀴(3팀이면 3경기)는 아직 안 붙은 팀끼리, 그다음부터는 처음 경기 순서를 그대로 반복 (AB → BC → CA → AB …)
 function nextPair(letters, games){
@@ -3842,8 +3862,10 @@ function nextPair(letters, games){
 
 /* 경기 타이머: 시작 시각으로 계산해서 화면이 꺼지거나 새로고침해도 이어져요.
    '끝까지'는 시간이 다 돼도 안 끝나고 추가시간이 흘러요 (종료 휘슬로 끝냄). 'n골'은 n골 먼저 넣는 순간 끝나요. */
-const LG_CFG_KEY = 'jfc-log-cfg';
-const lgCfg = () => { try{ return {mins: 12, cap: 0, ...JSON.parse(store.get(LG_CFG_KEY) || '{}')}; }catch(e){ return {mins: 12, cap: 0}; } };
+const LG_CFG_KEY_ = 'jfc-log-cfg';
+const lgCfgKey = () => LG_CFG_KEY_ + (SPORT === 'soccer' ? '-soccer' : '');                // 축구는 쿼터 시간 따로 기억
+const lgCfg = () => { const d = SPORT === 'soccer' ? {mins: 20, cap: 0} : {mins: 12, cap: 0};
+  try{ const c = {...d, ...JSON.parse(store.get(lgCfgKey()) || '{}')}; if(SPORT === 'soccer') c.cap = 0; return c; }catch(e){ return d; } };
 const lgStarted = g => !!(g.t0 || g.acc || g.end);
 const lgElapsed = g => (g.acc || 0) + (g.t0 ? Date.now() - g.t0 : 0);
 const lgFmt = ms => { const s = Math.max(0, Math.floor(ms / 1000)); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
@@ -3865,13 +3887,14 @@ setInterval(()=>{                                   // 시계만 갱신 (화면 
 }, 250);
 document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState === 'visible' && LOG?.games.some(x=>x.t0)) lgWakeLock(true); });
 
-function lgTimerHtml(g){
+function lgTimerHtml(g, label){
   if(!lgStarted(g)){
     const c = lgCfg();
     return `<div class="lgTimer"><div class="set">
-      <b>⏱️ 경기 시간</b><div class="seg">${[8, 10, 12, 15].map(m=>`<button data-lg-mins="${m}" class="${c.mins === m ? 'on' : ''}">${m}분</button>`).join('')}</div>
-      <b>먼저 넣으면 끝 <span style="font-weight:500">(끝까지: 시간이 다 돼도 추가시간이 흘러요)</span></b><div class="seg">${[[0, '끝까지'], [2, '2골'], [3, '3골']].map(([v, t])=>`<button data-lg-cap="${v}" class="${c.cap === v ? 'on' : ''}">${t}</button>`).join('')}</div>
-      <button class="lgBig" id="lgStart" style="margin-top:4px">▶ ${g.home}팀 vs ${g.away}팀 경기 시작</button></div></div>`;
+      <b>⏱️ ${SPORT === 'soccer' ? '쿼터' : '경기'} 시간</b><div class="seg">${(SPORT === 'soccer' ? [15, 20, 25, 30] : [8, 10, 12, 15]).map(m=>`<button data-lg-mins="${m}" class="${c.mins === m ? 'on' : ''}">${m}분</button>`).join('')}</div>
+      ${SPORT === 'soccer' ? '<span class="muted" style="font-size:12px">시간이 다 되면 알림만 울리고 추가시간이 흘러요. 종료 휘슬로 쿼터를 끝내요.</span>'
+        : `<b>먼저 넣으면 끝 <span style="font-weight:500">(끝까지: 시간이 다 돼도 추가시간이 흘러요)</span></b><div class="seg">${[[0, '끝까지'], [2, '2골'], [3, '3골']].map(([v, t])=>`<button data-lg-cap="${v}" class="${c.cap === v ? 'on' : ''}">${t}</button>`).join('')}</div>`}
+      <button class="lgBig" id="lgStart" style="margin-top:4px">▶ ${label || `${g.home}팀 vs ${g.away}팀 경기 시작`}</button></div></div>`;
   }
   if(g.end){
     const len = g.acc || 0, extra = len - g.mins * 60000;
@@ -3879,7 +3902,7 @@ function lgTimerHtml(g){
   }
   const left = g.mins * 60000 - lgElapsed(g);
   return `<div class="lgTimer">
-    <div class="lgRule"><span>${g.mins}분</span><span class="${g.cap ? 'hot' : ''}">${g.cap ? `${g.cap}골 먼저 넣으면 끝` : '끝까지 · 추가시간 있음'}</span>${g.t0 ? '' : '<span class="hot">일시정지</span>'}</div>
+    <div class="lgRule"><span>${label && SPORT === 'soccer' ? label.replace(' 시작', '') + ' · ' : ''}${g.mins}분</span><span class="${g.cap ? 'hot' : ''}">${g.cap ? `${g.cap}골 먼저 넣으면 끝` : '끝까지 · 추가시간 있음'}</span>${g.t0 ? '' : '<span class="hot">일시정지</span>'}</div>
     <div class="lgClock${left <= 0 ? ' over' : left < 60000 ? ' low' : ''}" id="lgClock">${lgClockHtml(g)}</div>
     <div class="lgBar"><i id="lgBarI" style="width:${Math.min(100, lgElapsed(g) / (g.mins * 60000) * 100)}%"></i></div>
     <div class="lgCtrl"><button class="ghost" id="lgPause">${g.t0 ? '⏸ 일시정지' : '▶ 다시 시작'}</button><button class="ghost" id="lgPlus">+1분</button><button class="ghost whistle${left <= 0 ? ' over' : ''}" id="lgWhistle">${left <= 0 ? '종료 휘슬' : '경기 종료'}</button></div>
@@ -3890,17 +3913,21 @@ function renderLog(){
   // 앱을 켜 둔 채 날짜가 바뀌어도(예: 토요일에 열어 두고 일요일에 기록) 오늘 날짜로 맞춤
   if(logDateAuto && logDate !== todayStr()){ logDate = todayStr(); LOG = null; logPick = {t: null, s: null, a: null}; }
   $('logDate').value = logDate;
-  const {teams: T, from} = logTeams(), letters = Object.keys(T).sort();
+  const {teams: T, from, smode} = logTeams(), letters = Object.keys(T).sort();
+  const SOC = SPORT === 'soccer', OPP = SOC && smode === 'match', U = SOC ? '쿼터' : '경기';   // 축구는 쿼터 단위
+  const tn = t => OPP ? (t === 'A' ? '할라피뇨' : (LOG?.opp || '상대팀')) : t + '팀';
   if(letters.length < 2){
     box.innerHTML = `<p class="muted">이 날짜의 팀이 없어요. 팀 구성이 공개된 뒤에 쓸 수 있어요.${isAdmin() ? ' (또는 아래 "경기 기록 입력"에서 출석과 팀을 먼저 넣어 주세요)' : ''}</p>`; return;
   }
-  if(!LOG || LOG.key !== logKey()) LOG = logLoad() || {games: [], cur: 0, mvp: null};
+  if(!LOG || LOG.key !== logKey()) LOG = logLoad() || {games: [], cur: 0, mvp: null, opp: ''};
   LOG.key = logKey();
   if(!LOG.games.length){ LOG.games.push({home: letters[0], away: letters[1], goals: []}); LOG.cur = 0; }
   LOG.cur = Math.min(LOG.cur, LOG.games.length - 1);
   const g = LOG.games[LOG.cur];
   if(![g.home, g.away].includes(logPick.t)) logPick = {t: g.home, s: null, a: null};
-  const mates = T[logPick.t] || [];
+  const qXi = OPP && LU.pub?.mode === 'match' && LU.date === logDate ? (LU.pub.match.games[LOG.cur]?.xi || []).filter(x=>x != null) : null;   // 이 쿼터에 뛴 사람
+  const mates = OPP && logPick.t === 'A' && qXi?.length ? qXi.map(id=>T.A.find(p=>p.id === id)).filter(Boolean) : (T[logPick.t] || []);
+  const oppGoal = OPP && logPick.t === 'B';
   const teamSel = (k, v) => `<select data-lg-side="${k}">${(letters.includes(v) ? letters : [v, ...letters]).map(x=>`<option ${x === v ? 'selected' : ''}>${x}</option>`).join('')}</select>`;
   const badGames = LOG.games.map((x, i)=>(!letters.includes(x.home) || !letters.includes(x.away)) ? i + 1 : 0).filter(Boolean);
   const total = LOG.games.reduce((n, x)=>n + x.goals.length, 0);
@@ -3916,34 +3943,39 @@ function renderLog(){
   const everyone = letters.flatMap(t=>T[t]).filter(p=>!p.guest);   // MOM는 게스트 빼고
 
   box.innerHTML = `
-    <div class="lgTop"><span>${fmtDay(logDate)} · ${from === 'day' ? '출석한 팀' : '공개한 팀 구성'} 기준 · ${letters.map(t=>`${t}팀 ${T[t].length}명`).join(' · ')}${letters.some(t=>T[t].some(p=>p.guest)) ? ' (게스트 포함)' : ''}</span></div>
-    <div class="lgTabs">${LOG.games.map((x, i)=>`<button data-lg-tab="${i}" class="${i === LOG.cur ? 'on' : ''}">${x.t0 ? '⏱️ ' : ''}${i + 1}경기 ${x.home}:${x.away}${x.goals.length ? ` (${lgCount(x, x.home)}-${lgCount(x, x.away)})` : ''}</button>`).join('')}<button class="add" id="lgAddGame">＋ 다음 경기</button></div>
+    <div class="lgTop"><span>${fmtDay(logDate)} · ${from === 'day' ? '출석한 팀' : from === 'lineup' ? '공개한 라인업' : '공개한 팀 구성'} 기준 · ${OPP ? `할라피뇨 ${T.A.length}명 vs 상대팀` : letters.map(t=>`${t}팀 ${T[t].length}명`).join(' · ')}${letters.some(t=>T[t].some(p=>p.guest)) ? ' (게스트 포함)' : ''}</span></div>
+    ${OPP ? `<div class="lgOpp"><b>상대팀</b><input id="lgOpp" maxlength="20" placeholder="상대팀 이름 (예: FC 한강)" value="${esc(LOG.opp || '')}"></div>` : ''}
+    <div class="lgTabs">${LOG.games.map((x, i)=>`<button data-lg-tab="${i}" class="${i === LOG.cur ? 'on' : ''}">${x.t0 ? '⏱️ ' : ''}${i + 1}${U}${SOC ? '' : ` ${x.home}:${x.away}`}${x.goals.length || SOC ? ` (${lgCount(x, x.home)}-${lgCount(x, x.away)})` : ''}</button>`).join('')}<button class="add" id="lgAddGame">＋ 다음 ${U}</button></div>
+    ${SOC ? `<p class="lgQsum">합계 <b>${tn('A')} ${LOG.games.reduce((n, x)=>n + lgCount(x, 'A'), 0)} : ${LOG.games.reduce((n, x)=>n + lgCount(x, 'B'), 0)} ${esc(tn('B'))}</b></p>` : ''}
     <div class="lgBoard">
-      <div>${teamSel('home', g.home)}</div>
+      <div>${SOC ? `<b class="lgTn">${esc(tn(g.home))}</b>` : teamSel('home', g.home)}</div>
       <div class="lgSc">${lgCount(g, g.home)} : ${lgCount(g, g.away)}</div>
-      <div>${teamSel('away', g.away)}</div>
+      <div>${SOC ? `<b class="lgTn">${esc(tn(g.away))}</b>` : teamSel('away', g.away)}</div>
     </div>
-    ${g.home === g.away ? '<p class="muted" style="color:var(--danger)">같은 팀끼리는 경기할 수 없어요. 팀을 바꿔 주세요.</p>' : lgTimerHtml(g)}
+    ${g.home === g.away ? '<p class="muted" style="color:var(--danger)">같은 팀끼리는 경기할 수 없어요. 팀을 바꿔 주세요.</p>' : lgTimerHtml(g, SOC ? `${LOG.cur + 1}쿼터 시작` : null)}
     ${badGames.length ? `<p class="muted" style="color:var(--danger)">⚠️ ${badGames.join(', ')}경기에 지금 팀 구성에 없는 팀이 있어요 (팀 구성이 바뀐 것 같아요). 위 칸에서 팀을 다시 골라 주세요. 그 경기는 점수 계산에서 빠져 있어요.</p>` : ''}
-    <div class="lgSub">⚽ ${LOG.cur + 1}경기 골 기록</div>
-    <div>${g.goals.map((e, i)=>`<div class="lgEv"><span class="lgT t-${e.t}">${e.t}</span><span>${e.m ? `<span class="lgMin">${e.m}</span>` : ''}${e.s ? `<b>${esc(lgName(e.s))}</b>` : '<b style="color:var(--danger)">상대 자책골</b>'} <small>· ${e.a ? '어시 ' + esc(lgName(e.a)) : '어시 없음'}</small></span><button class="del" data-lg-del="${i}" aria-label="지우기">×</button></div>`).join('') || '<p class="muted" style="margin:0;font-size:13px">아직 골이 없어요.</p>'}</div>
+    <div class="lgSub">⚽ ${LOG.cur + 1}${U} 골 기록</div>
+    <div>${g.goals.map((e, i)=>`<div class="lgEv"><span class="lgT t-${e.t}">${e.t}</span><span>${e.m ? `<span class="lgMin">${e.m}</span>` : ''}${e.s ? `<b>${esc(lgName(e.s))}</b>` : e.opp ? `<b>${esc(tn('B'))} 골</b>` : '<b style="color:var(--danger)">상대 자책골</b>'} ${e.opp ? '' : `<small>· ${e.a ? '어시 ' + esc(lgName(e.a)) : '어시 없음'}</small>`}</span><button class="del" data-lg-del="${i}" aria-label="지우기">×</button></div>`).join('') || '<p class="muted" style="margin:0;font-size:13px">아직 골이 없어요.</p>'}</div>
 
     <div class="lgSub">＋ 골 추가 — 어느 팀?</div>
-    <div class="lgSeg">${[g.home, g.away].map(t=>`<button class="t-${t} ${logPick.t === t ? 'on' : ''}" data-lg-team="${t}">${t}팀 골</button>`).join('')}</div>
-    <div class="lgSub">넣은 사람 (${logPick.t}팀)</div>
+    <div class="lgSeg">${[g.home, g.away].map(t=>`<button class="t-${t} ${logPick.t === t ? 'on' : ''}" data-lg-team="${t}">${esc(tn(t))} 골</button>`).join('')}</div>
+    ${oppGoal ? `<p class="muted" style="margin:8px 0">상대팀 골은 점수만 올라가요. 아래 버튼을 누르면 ${LOG.cur + 1}쿼터 시간과 함께 기록돼요.</p>` : `
+    <div class="lgSub">넣은 사람 (${esc(tn(logPick.t))}${qXi?.length && logPick.t === 'A' ? ` · ${LOG.cur + 1}쿼터 라인업` : ''})</div>
     <div class="lgChips">${mates.map(p=>`<button class="lgChip ${logPick.s === p.id ? 'on' : ''}${p.guest ? ' guest' : ''}" data-lg-s="${esc(p.id)}">${esc(p.name)}${p.guest && showGuestTag(p.name) ? '<small> 게스트</small>' : ''}</button>`).join('')}<button class="lgChip og ${logPick.s === 0 ? 'on' : ''}" data-lg-s="0">상대 자책골</button></div>
     <div class="lgSub">어시스트 (선택)</div>
     <div class="lgChips"><button class="lgChip muted ${!logPick.a ? 'on' : ''}" data-lg-a="">없음</button>${mates.map(p=>`<button class="lgChip ${logPick.a === p.id ? 'on' : ''}${p.guest ? ' guest' : ''}" data-lg-a="${esc(p.id)}" ${logPick.s === p.id ? 'disabled' : ''}>${esc(p.name)}${p.guest && showGuestTag(p.name) ? '<small> 게스트</small>' : ''}</button>`).join('')}</div>
-    <button class="lgBig" id="lgGoal" ${logPick.s === null ? 'disabled' : ''}>⚽ 골 기록하기</button>
-    <div class="lgFoot"><button class="ghost small" id="lgNext">⏭️ ${LOG.cur + 1}경기 끝 · 다음 경기</button><button class="del small" id="lgDelGame">이 경기 삭제</button></div>
+    `}<button class="lgBig" id="lgGoal" ${logPick.s === null && !oppGoal ? 'disabled' : ''}>⚽ ${oppGoal ? esc(tn('B')) + ' 골 기록하기' : '골 기록하기'}</button>
+    <div class="lgFoot"><button class="ghost small" id="lgNext">⏭️ ${LOG.cur + 1}${U} 끝 · 다음 ${U}</button><button class="del small" id="lgDelGame">이 ${U} 삭제</button></div>
 
     <div class="lgSum">
-      <h3 class="sub" style="margin-top:0">📋 오늘 기록 정리 <span class="muted" style="font-weight:500">${LOG.games.length}경기 · 골 ${total}</span></h3>
-      <div class="lgSub">경기 결과</div>
+      <h3 class="sub" style="margin-top:0">📋 오늘 기록 정리 <span class="muted" style="font-weight:500">${LOG.games.length}${U} · 골 ${total}</span></h3>
+      <div class="lgSub">${SOC ? '쿼터별 결과' : '경기 결과'}</div>
       <div class="lgRes">${LOG.games.map((x, i)=>{ const h = lgCount(x, x.home), a = lgCount(x, x.away);
-        return `<div><span class="n">${i + 1}경기</span><span class="h ${h > a ? 'w' : ''}">${x.home}팀</span><span class="s">${h} : ${a}</span><span class="a ${a > h ? 'w' : ''}">${x.away}팀</span></div>`; }).join('')}</div>
-      <div class="lgSub">팀 성적</div>
-      <table class="lgTbl"><tr><th>팀</th><th>승</th><th>무</th><th>패</th><th>득실</th></tr>${letters.map(t=>{ const r = res[t], gd = r.gf - r.ga;
+        return `<div><span class="n">${i + 1}${U}</span><span class="h ${h > a ? 'w' : ''}">${esc(tn(x.home))}</span><span class="s">${h} : ${a}</span><span class="a ${a > h ? 'w' : ''}">${esc(tn(x.away))}</span></div>`; }).join('')}
+        ${SOC ? (()=>{ const h = LOG.games.reduce((n, x)=>n + lgCount(x, 'A'), 0), a = LOG.games.reduce((n, x)=>n + lgCount(x, 'B'), 0);
+          return `<div class="tot"><span class="n">합계</span><span class="h ${h > a ? 'w' : ''}">${esc(tn('A'))}</span><span class="s">${h} : ${a}</span><span class="a ${a > h ? 'w' : ''}">${esc(tn('B'))}</span></div>`; })() : ''}</div>
+      ${SOC ? '' : '<div class="lgSub">팀 성적</div>'}
+      <table class="lgTbl" ${SOC ? 'hidden' : ''}><tr><th>팀</th><th>승</th><th>무</th><th>패</th><th>득실</th></tr>${letters.map(t=>{ const r = res[t], gd = r.gf - r.ga;
         return `<tr><td><span class="lgT t-${t}" style="display:inline-block;width:24px">${t}</span></td><td>${r.w}</td><td>${r.d}</td><td>${r.l}</td><td>${gd > 0 ? '+' : ''}${gd}</td></tr>`; }).join('')}</table>
       <div class="lgSub">개인 기록 (골·어시가 있는 사람)</div>
       ${scorers.length ? `<table class="lgTbl"><tr><th>이름</th><th>팀</th><th>골</th><th>어시</th></tr>${scorers.map(x=>`<tr class="${isGuestId(x.id) ? 'lgGuest' : ''}"><td>${esc(lgName(x.id))}${isGuestId(x.id) ? ' <span class="badge guestB">게스트 · 기록 안 남음</span>' : ''}</td><td>${teamOf(x.id)}</td><td>${x.g}</td><td>${x.a}</td></tr>`).join('')}</table>` : '<p class="muted" style="margin:0;font-size:13px">아직 없어요.</p>'}
@@ -3956,18 +3988,25 @@ function renderLog(){
 
   const redraw = ()=>{ logSave(); renderLog(); };
   box.querySelectorAll('[data-lg-tab]').forEach(b=>b.onclick = ()=>{ LOG.cur = +b.dataset.lgTab; logPick.t = null; redraw(); });
-  const addGame = ()=>{ const [h, a] = nextPair(letters, LOG.games); LOG.games.push({home: h, away: a, goals: []}); LOG.cur = LOG.games.length - 1; logPick.t = null; redraw(); };
+  const addGame = ()=>{ const [h, a] = SOC ? ['A', 'B'] : nextPair(letters, LOG.games); LOG.games.push({home: h, away: a, goals: []}); LOG.cur = LOG.games.length - 1; logPick.t = null; redraw(); };
+  if($('lgOpp')) $('lgOpp').onchange = ()=>{ LOG.opp = $('lgOpp').value.trim(); redraw(); };
   // 경기 끝 → 다음 경기(로테이션)로 바로 넘어감
   const endGame = why=>{
     if(g.t0){ g.acc = lgElapsed(g); g.t0 = null; }
     g.end = why; lgBuzz();
     const n = LOG.cur + 1, h = lgCount(g, g.home), a = lgCount(g, g.away);
+    if(SOC){                                          // 축구: 쿼터 끝 → 다음 쿼터 (4쿼터까지 자동)
+      const H = LOG.games.reduce((m, x)=>m + lgCount(x, 'A'), 0), A = LOG.games.reduce((m, x)=>m + lgCount(x, 'B'), 0);
+      plToast(`${n}쿼터 끝 · ${tn('A')} ${H} : ${A} ${tn('B')}`);
+      if(LOG.cur < LOG.games.length - 1){ LOG.cur++; logPick.t = null; redraw(); } else if(LOG.games.length < 4) addGame(); else redraw();
+    } else {
     plToast(`${why === 'cap' ? `⚽ ${g.cap}골 선착! ` : ''}${n}경기 끝 · ${g.home} ${h} : ${a} ${g.away}`);
     if(LOG.cur === LOG.games.length - 1) addGame(); else { LOG.cur++; logPick.t = null; redraw(); }
+    }
     if(!LOG.games.some(x=>x.t0)) lgWakeLock(false);
   };
-  box.querySelectorAll('[data-lg-mins]').forEach(b=>b.onclick = ()=>{ const c = lgCfg(); c.mins = +b.dataset.lgMins; store.set(LG_CFG_KEY, JSON.stringify(c)); renderLog(); });
-  box.querySelectorAll('[data-lg-cap]').forEach(b=>b.onclick = ()=>{ const c = lgCfg(); c.cap = +b.dataset.lgCap; store.set(LG_CFG_KEY, JSON.stringify(c)); renderLog(); });
+  box.querySelectorAll('[data-lg-mins]').forEach(b=>b.onclick = ()=>{ const c = lgCfg(); c.mins = +b.dataset.lgMins; store.set(lgCfgKey(), JSON.stringify(c)); renderLog(); });
+  box.querySelectorAll('[data-lg-cap]').forEach(b=>b.onclick = ()=>{ const c = lgCfg(); c.cap = +b.dataset.lgCap; store.set(lgCfgKey(), JSON.stringify(c)); renderLog(); });
   if($('lgStart')) $('lgStart').onclick = ()=>{
     if(LOG.games.some(x=>x !== g && x.t0)){ alert('다른 경기 타이머가 돌아가고 있어요. 그 경기를 먼저 끝내 주세요.'); return; }
     const c = lgCfg(); Object.assign(g, {mins: c.mins, cap: c.cap, acc: 0, t0: Date.now(), end: null, buzzed: false}); lgWakeLock(true); redraw();
@@ -3976,7 +4015,7 @@ function renderLog(){
   if($('lgPlus')) $('lgPlus').onclick = ()=>{ g.mins += 1; g.buzzed = lgElapsed(g) >= g.mins * 60000; redraw(); };
   if($('lgWhistle')) $('lgWhistle').onclick = ()=>{
     const over = lgElapsed(g) >= g.mins * 60000;
-    if(!over && !confirm('아직 시간이 남았어요. 지금 경기를 끝낼까요?')) return;
+    if(!over && !confirm(`아직 시간이 남았어요. 지금 ${U}를 끝낼까요?`)) return;
     endGame(over ? 'time' : 'manual');
   };
   $('lgAddGame').onclick = addGame; $('lgNext').onclick = addGame;
@@ -3988,24 +4027,25 @@ function renderLog(){
   box.querySelectorAll('[data-lg-s]').forEach(b=>b.onclick = ()=>{ if(logPick.s === null && g.t0) logPick.ms = lgElapsed(g); logPick.s = lgId(b.dataset.lgS); if(logPick.a === logPick.s) logPick.a = null; renderLog(); });
   box.querySelectorAll('[data-lg-a]').forEach(b=>b.onclick = ()=>{ logPick.a = b.dataset.lgA ? lgId(b.dataset.lgA) : null; renderLog(); });
   $('lgGoal').onclick = ()=>{
-    if(logPick.s === null) return;
-    const ms = g.t0 ? (logPick.ms ?? lgElapsed(g)) : null;   // 넣은 사람을 고른 순간의 시간
-    g.goals.push({t: logPick.t, s: logPick.s || null, a: logPick.s ? logPick.a : null, ...(ms !== null ? {m: lgMinLabel(g, ms)} : {})});
+    if(logPick.s === null && !oppGoal) return;
+    const ms = g.t0 ? (oppGoal ? lgElapsed(g) : (logPick.ms ?? lgElapsed(g))) : null;   // 넣은 사람을 고른 순간의 시간
+    const mm = ms !== null ? lgMinLabel(g, ms) : null, m = SOC ? `${LOG.cur + 1}Q${mm ? ' ' + mm : ''}` : mm;   // 축구는 "2Q 5'"
+    g.goals.push(oppGoal ? {t: 'B', s: null, a: null, opp: 1, m} : {t: logPick.t, s: logPick.s || null, a: logPick.s ? logPick.a : null, ...(m ? {m} : {})});
     const team = logPick.t; logPick = {t: team, s: null, a: null};
     if(g.t0 && g.cap && lgCount(g, team) >= g.cap){ logSave(); endGame('cap'); return; }   // n골 선착 → 자동 종료
-    redraw(); plToast(`${team}팀 골!`);
+    redraw(); plToast(`${tn(team)} 골!`);
   };
   box.querySelectorAll('[data-lg-del]').forEach(b=>b.onclick = ()=>{ if(!confirm('이 골 기록을 지울까요?')) return; g.goals.splice(+b.dataset.lgDel, 1); redraw(); });
   $('lgDelGame').onclick = ()=>{
-    if(!confirm(`${LOG.cur + 1}경기를 삭제할까요?${g.goals.length ? `\n골 ${g.goals.length}개 기록도 같이 지워져요.` : ''}`)) return;
+    if(!confirm(`${LOG.cur + 1}${U}를 삭제할까요?${g.goals.length ? `\n골 ${g.goals.length}개 기록도 같이 지워져요.` : ''}`)) return;
     LOG.games.splice(LOG.cur, 1); LOG.cur = Math.max(0, LOG.cur - 1); logPick.t = null; redraw();
   };
   box.querySelectorAll('[data-lg-mvp]').forEach(b=>b.onclick = ()=>{ LOG.mvp = b.dataset.lgMvp ? +b.dataset.lgMvp : null; redraw(); });
-  $('lgClear').onclick = ()=>{ if(!confirm('이 날짜의 기록일지를 모두 비울까요?\n(이미 경기 기록에 등록한 내용은 그대로예요)')) return; LOG = {games: [], cur: 0, mvp: null}; redraw(); };
-  $('lgSave').onclick = ()=> logRegister(T, letters, pts);
+  $('lgClear').onclick = ()=>{ if(!confirm('이 날짜의 기록일지를 모두 비울까요?\n(이미 경기 기록에 등록한 내용은 그대로예요)')) return; LOG = {games: [], cur: 0, mvp: null, opp: ''}; redraw(); };
+  $('lgSave').onclick = ()=> logRegister(T, letters, pts, {SOC, OPP});
 }
 
-async function logRegister(T, letters, pts){
+async function logRegister(T, letters, pts, sx = {}){
   const bad = LOG.games.map((x, i)=>(!letters.includes(x.home) || !letters.includes(x.away)) ? i + 1 : 0).filter(Boolean);
   if(bad.length){ alert(`${bad.join(', ')}경기에 지금 팀 구성에 없는 팀이 있어요. 팀을 다시 고른 뒤 등록해 주세요.`); return; }
   if(cancelledOn(logDate)){ alert('취소된 경기일이에요. 아래 "경기 기록 입력"에서 취소를 푼 뒤 등록해 주세요.'); return; }
@@ -4025,8 +4065,13 @@ async function logRegister(T, letters, pts){
     + (old.length || oldPts.length ? `\n\n⚠️ 이 날 이미 입력된 경기 결과·골·어시·MOM는 기록일지 내용으로 바뀌어요.` : '');
   if(!confirm(msg)) return;
   $('lgSave').disabled = true;
-  const gamesJ = list.map(x=>({home: x.home, away: x.away, home_score: lgCount(x, x.home), away_score: lgCount(x, x.away),
-    goals: x.goals.map(e=>({t: e.t, s: e.s ?? null, a: e.a ?? null, ...(e.m ? {m: e.m} : {})}))}));   // 경기별 골·어시 (누가 넣었는지)
+  const evOf = e=>({t: e.t, s: e.s ?? null, a: e.a ?? null, ...(e.m ? {m: e.m} : {}), ...(e.opp ? {opp: 1} : {})});
+  const gamesJ = sx.SOC
+    // 축구: 쿼터를 합쳐 한 경기로 저장 (쿼터별 점수·상대팀 이름은 meta에)
+    ? [{home: 'A', away: 'B', home_score: list.reduce((n, x)=>n + lgCount(x, 'A'), 0), away_score: list.reduce((n, x)=>n + lgCount(x, 'B'), 0),
+        goals: [...list.flatMap(x=>x.goals.map(evOf)), {k: 'meta', opp: sx.OPP ? (LOG.opp || '상대팀') : null, qs: list.map(x=>[lgCount(x, 'A'), lgCount(x, 'B')])}]}]
+    : list.map(x=>({home: x.home, away: x.away, home_score: lgCount(x, x.home), away_score: lgCount(x, x.away),
+        goals: x.goals.map(evOf)}));   // 경기별 골·어시 (누가 넣었는지)
   const rowsJ = letters.flatMap(t=>T[t].filter(p=>!p.guest).map(p=>({player_id: p.id, team: t, goals: pts[p.id]?.g || 0, assists: pts[p.id]?.a || 0, mvp: LOG.mvp === p.id})));
   const fail = (step, e)=>{                           // 실패 이유를 기록일지에 남김 (알림 창을 놓쳐도 다시 볼 수 있게)
     const m = `${step}: ${rpcMsg(e) || e?.message || e}`;
@@ -4057,9 +4102,9 @@ async function logRegister(T, letters, pts){
     // 서버에 실제로 들어갔는지 다시 읽어서 확인
     const gotGames = games.filter(x=>x.day_id === dayId).length;
     const gotRows = statsAll.filter(x=>x.day_id === dayId && x.team).length;
-    if(gotGames !== list.length){
-      LOG.last = {at: new Date().toISOString(), ok: false, msg: `경기 결과가 ${list.length}개 중 ${gotGames}개만 확인돼요`}; logSave(); renderLog();
-      alert(`⚠️ 등록은 됐는데 경기 결과가 ${list.length}개 중 ${gotGames}개만 보여요.\n이 화면을 캡처해서 알려 주세요.`); return;
+    if(gotGames !== gamesJ.length){
+      LOG.last = {at: new Date().toISOString(), ok: false, msg: `경기 결과가 ${gamesJ.length}개 중 ${gotGames}개만 확인돼요`}; logSave(); renderLog();
+      alert(`⚠️ 등록은 됐는데 경기 결과가 ${gamesJ.length}개 중 ${gotGames}개만 보여요.\n이 화면을 캡처해서 알려 주세요.`); return;
     }
     LOG.saved = new Date().toISOString();
     LOG.last = {at: LOG.saved, ok: true, msg: `${fmtDay(logDate)} · 경기 ${gotGames}개 · 출석 ${gotRows}명 저장 확인`}; logSave(); renderLog();
