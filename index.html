@@ -201,6 +201,55 @@
   }
 
   .luTabs2{display:flex;gap:6px;margin:0 0 12px;border-bottom:2px solid var(--line)}
+  /* 쿼터 로테이션 */
+  .rotBar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 10px}
+  .rotBar .lb{font-weight:700;color:var(--muted);font-size:13px}
+  .rotSeg{display:inline-flex;background:var(--head);border-radius:10px;padding:3px}
+  .rotSeg button{background:none;color:var(--muted);padding:5px 10px;border-radius:8px;font-weight:700;font-size:13px}
+  .rotSeg button.on{background:var(--card);color:var(--text);box-shadow:0 1px 3px #0002}
+  .rotMe{background:linear-gradient(90deg,#fff8e1,var(--card));border:1px solid #f3dc9a;border-radius:12px;padding:9px 12px;display:flex;gap:5px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+  .rotMe b{margin-right:6px}
+  .rotPill{border-radius:8px;padding:3px 8px;font-size:12px;font-weight:800}
+  .rF{background:var(--accent2);color:var(--accent)} .rR{background:#eef0f2;color:#8a938f} .rG{background:#fff1c9;color:#8a5a00} .rD{background:#ece8fb;color:#5b3fc4}
+  .rotTabs{display:flex;gap:5px;flex-wrap:wrap;margin:0 0 10px}
+  .rotTabs button{border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:999px;padding:5px 11px;font-weight:800;font-size:13px}
+  .rotTabs button.on{background:var(--text);color:var(--card);border-color:var(--text)}
+  .rotTabs button.me{box-shadow:0 0 0 2px var(--luGold) inset}
+  .rotQ{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  @media (max-width:760px){.rotQ{grid-template-columns:1fr}}
+  .rotBox{background:var(--head);border-radius:12px;padding:10px}
+  .rotLbl{font-size:12px;color:var(--muted);font-weight:700;margin-top:8px}
+  .rotChips{display:flex;flex-wrap:wrap;gap:5px;margin-top:5px}
+  .rotChip{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:4px 8px;font-size:13px;font-weight:700}
+  .rotChip small{color:var(--muted);margin-right:3px}
+  .rotChip.g{background:#fff1c9;border-color:#f0d58a} .rotChip.r{color:#9aa3a0} .rotChip.d{background:#ece8fb;border-color:#d6cdf6}
+  .rotChip.in{background:#e6f4ec;border-color:#9fd6b8;color:#13643f} .rotChip.out{background:#fdecec;border-color:#f3c0c0;color:#a12a2a}
+  .rotSwapH{display:flex;align-items:baseline;gap:8px;margin:10px 0 6px;font-size:14px} .rotSwapH .muted{font-size:12px}
+  .rotSwaps{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px 8px;display:grid;gap:5px;margin-bottom:4px}
+  .rotSwapT,.rotSwap{display:grid;grid-template-columns:1fr 22px 1fr;align-items:center;gap:4px}
+  .rotSwapT span{font-size:11.5px;font-weight:800;color:var(--muted)} .rotSwapT span:first-child{color:#a12a2a;text-align:center} .rotSwapT span:last-child{color:#13643f;text-align:center}
+  .rotSwap .rotChip{text-align:center} .rotArr{text-align:center;color:var(--muted);font-weight:800}
+  .rotChip.me{box-shadow:0 0 0 2px var(--luGold)}
+  .rotDet{margin-top:14px}
+  .rotDet summary{cursor:pointer;font-weight:800;padding:6px 0}
+  .rotWrap{overflow-x:auto;margin-top:6px}
+  .rotT{border-collapse:separate;border-spacing:3px;font-size:12.5px;width:auto}
+  .rotT th,.rotT td{border:0 !important;padding:0 3px;background:none}
+  .rotBar > *{flex:none}
+  .rotT th{font-size:11.5px;color:var(--muted);font-weight:700;white-space:nowrap}
+  .rotT th.qh{color:var(--text)} .rotT .gap{width:5px;padding:0}
+  .rotT td.nm{white-space:nowrap;font-weight:700;padding-right:6px}
+  .rotT td.nm small{color:var(--muted);margin-right:3px}
+  .rotT td.c{text-align:center;border-radius:7px;height:28px;min-width:44px;font-weight:800}
+  .rotT td.c.rF{background:var(--accent2)} .rotT td.c.rR{background:#eef0f2} .rotT td.c.rG{background:#fff1c9} .rotT td.c.rD{background:#ece8fb}
+  .rotT.ed td.c{cursor:pointer}
+  .rotT td.c.sel{outline:2px solid var(--luGold)}
+  .rotT td.sum{font-size:12px;color:var(--muted);white-space:nowrap;padding-left:6px} .rotT td.sum b{color:var(--text)}
+  .rotT tr.me td.nm{color:var(--luA)}
+  .rotNoGk{font-size:10.5px;border:1px solid var(--line);background:var(--card);border-radius:6px;padding:0 5px;margin-left:4px;color:var(--muted);cursor:pointer}
+  .rotNoGk.on{background:#ffe3e3;border-color:#f3b0b0;color:#b42318}
+  .rotGst{font-size:10.5px;background:#eef0f2;color:#7a857f;border-radius:5px;padding:0 4px;margin-left:4px}
+  .rotEmpty{background:var(--head);border-radius:12px;padding:22px;text-align:center}
   .luTabs2 button{background:none;color:var(--muted);padding:8px 14px;font-weight:800;font-size:15px;border-radius:0;border-bottom:3px solid transparent;margin-bottom:-2px}
   .luTabs2 button.on{color:var(--accent);border-bottom-color:var(--accent)}
   .luPh button.on.def{background:#2f6fd1;color:#fff}.luPh button.on.att{background:#e8590c;color:#fff}
@@ -3480,7 +3529,7 @@ startApp();
 
 /* ===================== 선수 로그인 (비밀번호 4자리) · 참석 투표 ===================== */
 const PL_TOKEN_KEY = 'jfc-player-token';
-const APP_VERSION = '2026.12.11-16';   // 화면이 최신인지 확인용 (내 이름 → 메뉴 맨 아래)
+const APP_VERSION = '2026.12.12-1';   // 화면이 최신인지 확인용 (내 이름 → 메뉴 맨 아래)
 let plToken = store.get(PL_TOKEN_KEY), mePid = null;
 let bonds = [], bondsMissing = false;
 let vChanges = [], lateMissing = false;   // 이번 경기 '마감 후 변경' 내역   // 이번 경기 '같은 팀 묶기' [{a, b}]
@@ -4890,6 +4939,123 @@ function luViewRosterHtml(d){
   return body ? `<div class="luBench"><b>👥 팀 명단</b>${body}</div>` : '';
 }
 
+/* ---------- 쿼터 로테이션 (자체전 · 쉬는 시간 고르게) ---------- */
+(function(){
+const ON = 9;   // 9:9 → 쿼터마다 필드에 8명 (키퍼 따로)
+const ROT = {slot:0, sel:null, Q:5, mode:'last2', from:null};
+const isG = id => !!luP(id)?.isGuest;
+const sym = {F:'필드', R:'휴식', G:'🧤', REF:'주심', LN:'선심', REC:'기록'};
+const cls = v => v === 'F' ? 'rF' : v === 'R' ? 'rR' : v === 'G' ? 'rG' : 'rD';
+const DUTY = ['REF','LN','REC'], ROLES = ['REF','LN','LN','REC'];
+const shuffle = a => { for(let i=a.length-1;i>0;i--){ const j=Math.random()*(i+1)|0; [a[i],a[j]]=[a[j],a[i]]; } return a; };
+const teamIds = k => { const d = LU.edit ? LU.data : LU.pub; return [...new Set([...(d.self[k].team || []), ...d.self[k].xi, ...d.self[k].subs].filter(x=>x != null))]; };
+function slotsOf(Q, mode){ const o = []; for(let q=0; q<Q; q++){ const sp = mode === 'all' || (mode === 'last2' && q >= Q - 2);
+  if(sp){ o.push({q, h:0, min:10}); o.push({q, h:1, min:10}); } else o.push({q, h:null, min:20}); } return o; }
+const slotName = (sl, i) => { const x = sl[i]; return x.h == null ? `${x.q+1}Q` : `${x.q+1}Q ${x.h ? '10~20분' : '0~10분'}`; };
+const slotFull = (sl, i) => { const x = sl[i]; return x.h == null ? `${x.q+1}Q 0~20분` : slotName(sl, i); };
+
+function restPlan(ids, gLoad, sl){
+  const off = ids.length - (ON - 1), offMin = Object.fromEntries(ids.map(x=>[x, 0])), rest = sl.map(()=>[]);
+  const order = shuffle(sl.map((_, i)=>i)).sort((a,b)=>sl[b].min - sl[a].min);
+  for(const q of order){
+    const c = ids.filter(x=>!rest[q-1]?.includes(x) && !rest[q+1]?.includes(x))
+      .map(x=>[x, offMin[x] + Math.random() * 8]).sort((a,b)=>a[1]-b[1]);
+    if(c.length < off) return null;
+    c.slice(0, off).forEach(([x])=>{ rest[q].push(x); offMin[x] += sl[q].min; if(isG(x)) gLoad[q]++; });
+  }
+  return {rest};
+}
+const fieldMin = (P, sl, id) => P.reduce((t,q,i)=>t + (q[id]==='F' ? sl[i].min : 0), 0);
+function roll(){
+  const sl = slotsOf(ROT.Q, ROT.mode), ids = {A:teamIds('A'), B:teamIds('B')};
+  let best = null, bestScore = 1e9;
+  for(let t=0; t<1500; t++){
+    const gLoad = Array(sl.length).fill(0), R = {A:restPlan(ids.A, gLoad, sl)}; if(!R.A) continue; R.B = restPlan(ids.B, gLoad, sl); if(!R.B) continue;
+    const out = {}; ['A','B'].forEach(k=>out[k] = R[k].rest.map(r=>Object.fromEntries(ids[k].map(id=>[id, r.includes(id) ? 'R' : 'F']))));
+    const score = ['A','B'].reduce((s,k)=>{ const m = ids[k].map(id=>fieldMin(out[k], sl, id)); const lo = Math.min(...m), hi = Math.max(...m); return s + (hi-lo)*10 + m.filter(v=>v===lo).length; }, 0);
+    if(score < bestScore){ bestScore = score; best = out; }
+  }
+  return best ? {Q:ROT.Q, mode:ROT.mode, slots:sl, plan:best} : null;
+}
+
+const nm = id => { const p = luP(id); return `${p?.number != null ? `<small>${noLabel(p.number)}</small>` : ''}${esc(p?.name || '?')}`; };
+const byNo = (a,b)=>(luP(a)?.number ?? 999) - (luP(b)?.number ?? 999);
+
+function slotHtml(R, i){
+  const sl = R.slots;
+  const box = k => { const q = R.plan[k][i], prev = i ? R.plan[k][i-1] : null, ids = Object.keys(q).map(Number);
+    const by = v => ids.filter(id=>q[id]===v).sort(byNo);
+    const ins = prev ? ids.filter(id=>q[id]==='F' && prev[id]!=='F').sort(byNo) : [], outs = prev ? ids.filter(id=>q[id]!=='F' && prev[id]==='F').sort(byNo) : [];
+    const ch = (id, c='') => `<span class="rotChip ${c}${id === mePid ? ' me' : ''}">${nm(id)}</span>`;
+    return `<div class="rotBox"><span class="luGrpT ${k}">${k}팀</span>
+      ${prev ? (ins.length || outs.length ? `<div class="rotSwapH"><b>🔁 교체 ${Math.max(ins.length, outs.length)}명</b><span class="muted">${slotFull(sl, i-1)} 끝나고</span></div>
+        <div class="rotSwaps"><div class="rotSwapT"><span>${slotFull(sl, i-1)}</span><span></span><span>${slotFull(sl, i)}</span></div>${Array.from({length:Math.max(ins.length, outs.length)}, (_, j)=>`<div class="rotSwap">
+          ${outs[j] != null ? `<span class="rotChip out${outs[j] === mePid ? ' me' : ''}">${nm(outs[j])}</span>` : '<span></span>'}<span class="rotArr">→</span>
+          ${ins[j] != null ? `<span class="rotChip in${ins[j] === mePid ? ' me' : ''}">${nm(ins[j])}</span>` : '<span></span>'}</div>`).join('')}</div>`
+        : `<div class="rotSwapH"><b>🔁 교체 없음</b><span class="muted">그대로 계속</span></div>`) : `<div class="rotSwapH"><b>▶ 시작 멤버</b></div>`}
+      <div class="rotLbl">뛰는 사람 ${by('F').length}명</div><div class="rotChips">${by('F').map(id=>ch(id)).join('')}</div>
+      <div class="rotLbl">휴식</div><div class="rotChips">${by('R').map(id=>ch(id,'r')).join('') || '<span class="muted" style="font-size:13px">없음</span>'}</div></div>`; };
+  return `<div class="rotQ">${box('A')}${box('B')}</div>`;
+}
+function tableHtml(R, edit){
+  const sl = R.slots, Q = R.Q, split = q => sl.some(x=>x.q === q && x.h != null);
+  const head = Array.from({length:Q}, (_,q)=>`<th ${split(q) ? 'colspan="2"' : ''} class="qh">${q+1}Q</th>${q<Q-1?'<th class="gap"></th>':''}`).join('');
+  const sub = sl.some(x=>x.h != null) ? `<tr><th></th>${Array.from({length:Q}, (_,q)=>(split(q) ? '<th>0′</th><th>10′</th>' : '<th>20분</th>') + (q<Q-1?'<th class="gap"></th>':'')).join('')}<th></th></tr>` : '';
+  return ['A','B'].map(k=>{ const P = R.plan[k], ids = Object.keys(P[0]).map(Number).sort(byNo);
+    return `<div class="luGrp" style="margin-top:10px"><span class="luGrpT ${k}">${k}팀</span><span class="muted">${ids.length}명</span></div>
+    <div class="rotWrap"><table class="rotT${edit ? ' ed' : ''}"><thead><tr><th></th>${head}<th>뛰는 시간</th></tr>${sub}</thead><tbody>
+    ${ids.map(id=>{ const f = fieldMin(P, sl, id);
+      return `<tr class="${id === mePid ? 'me' : ''}"><td class="nm">${nm(id)}${isG(id) ? '<span class="rotGst">게스트</span>' : ''}</td>
+        ${P.map((q,i)=>`<td class="c ${cls(q[id])}${ROT.sel && ROT.sel.k===k && ROT.sel.i===i && ROT.sel.id===id ? ' sel' : ''}" data-cell="${k}|${i}|${id}">${sym[q[id]]}</td>${i<sl.length-1 && sl[i+1].q !== sl[i].q ? '<td class="gap"></td>' : ''}`).join('')}
+        <td class="sum"><b>${f}분</b> <span>· 휴식 ${R.Q*20 - f}분</span></td></tr>`; }).join('')}
+    </tbody></table></div>`; }).join('');
+}
+function meHtml(R){
+  const k = ['A','B'].find(k=>R.plan[k][0][mePid] !== undefined); if(!k) return '';
+  const P = R.plan[k];
+  return `<div class="rotMe"><b>나는 ${k}팀 · ${fieldMin(P, R.slots, mePid)}분 뜀</b>${P.map((q,i)=>`<span class="rotPill ${cls(q[mePid])}">${slotName(R.slots, i)} ${sym[q[mePid]]}</span>`).join('')}</div>`;
+}
+window.rotHtml = function(){
+  const edit = LU.edit, d = luDoc();
+  if(!d) return `<div class="rotEmpty"><b>아직 공개된 로테이션이 없어요</b><p class="muted" style="margin:6px 0 0">운영진이 공개하면 여기서 내가 쉬는 시간을 볼 수 있어요.</p></div>`;
+  if(d.mode !== 'self') return `<div class="rotEmpty"><b>쿼터 로테이션은 자체전에서 써요</b><p class="muted" style="margin:6px 0 0">라인업 탭에서 '자체전'으로 바꾸면 A·B팀 명단으로 짤 수 있어요.</p></div>${edit && d ? luSaveBar(d) : ''}`;
+  const R = d.rot && d.rot.plan ? d.rot : null;
+  if(R) ROT.slot = Math.min(ROT.slot, R.slots.length - 1);
+  if(edit){
+    if(R && ROT.from !== LU.date){ ROT.Q = R.Q; ROT.mode = R.mode; ROT.from = LU.date; }
+    const stale = R && ['A','B'].some(k=>{ const a = Object.keys(R.plan[k][0]).map(Number).sort().join(), b = teamIds(k).sort().join(); return a !== b; });
+    const bar = `<div class="rotBar"><span class="lb">쿼터</span><div class="rotSeg">${[4,5,6].map(n=>`<button data-rq="${n}" class="${n===ROT.Q?'on':''}">${n}</button>`).join('')}</div>
+      <span class="lb">교체</span><div class="rotSeg">${[['q','쿼터마다'],['last2','마지막 2쿼터만 10분'],['all','전부 10분']].map(([m,l])=>`<button data-rm="${m}" class="${m===ROT.mode?'on':''}">${l}</button>`).join('')}</div>
+      <button id="rotRoll">🎲 ${R ? '다시 짜기' : '자동 짜기'}</button>${R ? '<button class="ghost small" id="rotDel">지우기</button>' : ''}</div>`;
+    if(!R) return bar + `<div class="rotEmpty"><b>아직 로테이션이 없어요</b><p class="muted" style="margin:6px 0 0">팀 명단(A ${teamIds('A').length}명 · B ${teamIds('B').length}명) 기준으로 쉬는 시간을 고르게 나눠 줘요. 짠 다음 아래 📢 공개를 누르면 선수들도 볼 수 있어요.</p></div>` + luSaveBar(d);
+    return bar + (stale ? `<p class="warn" style="margin:0 0 8px;font-size:13px;font-weight:700">⚠️ 짠 뒤에 팀 명단이 바뀌었어요. '다시 짜기'를 눌러 주세요.</p>` : '')
+      + `<p class="muted" style="font-size:12.5px;margin:0 0 4px">${R.Q}쿼터 · ${{q:'쿼터마다', last2:'마지막 2쿼터만 10분', all:'전부 10분'}[R.mode]} 교체 · 칸 두 개를 차례로 누르면 같은 시간대 안에서 서로 바뀌어요 (필드 ↔ 휴식)</p>`
+      + tableHtml(R, true) + `<div class="rotLbl" style="font-size:14px;margin:16px 0 6px;color:var(--text)">시간대별로 보기 <span class="muted" style="font-weight:600">(공개하면 선수들도 이렇게 봐요)</span></div>`
+      + `<div class="rotTabs">${R.slots.map((_,i)=>`<button data-rs="${i}" class="${i===ROT.slot?'on':''}">${slotName(R.slots, i)}</button>`).join('')}</div>` + slotHtml(R, ROT.slot) + luSaveBar(d);
+  }
+  if(!R) return `<div class="rotEmpty"><b>아직 공개된 로테이션이 없어요</b><p class="muted" style="margin:6px 0 0">운영진이 공개하면 여기서 내가 쉬는 시간을 볼 수 있어요.</p></div>`;
+  const mk = ['A','B'].find(k=>R.plan[k][0][mePid] !== undefined);
+  return meHtml(R) + `<div class="rotTabs">${R.slots.map((_,i)=>{ const v = mk ? R.plan[mk][i][mePid] : null; return `<button data-rs="${i}" class="${i===ROT.slot?'on':''}">${slotName(R.slots, i)}${v && v !== 'F' ? ` · ${sym[v]}` : ''}</button>`; }).join('')}</div>`
+    + slotHtml(R, ROT.slot) + `<details class="rotDet"><summary>전체 표 보기</summary>${tableHtml(R, false)}</details>`;
+};
+window.rotBind = function(box){
+  const d = LU.edit ? LU.data : null;
+  box.querySelectorAll('[data-rq]').forEach(b=>b.onclick = ()=>{ ROT.Q = +b.dataset.rq; renderLineup(); });
+  box.querySelectorAll('[data-rm]').forEach(b=>b.onclick = ()=>{ ROT.mode = b.dataset.rm; renderLineup(); });
+  box.querySelectorAll('[data-rs]').forEach(b=>b.onclick = ()=>{ ROT.slot = +b.dataset.rs; renderLineup(); });
+  const r = box.querySelector('#rotRoll'); if(r) r.onclick = ()=>{
+    if(teamIds('A').length < ON - 1 || teamIds('B').length < ON - 1){ alert(`팀마다 최소 ${ON - 1}명이 있어야 짤 수 있어요.`); return; }
+    const x = roll(); if(!x){ alert('이 인원으로는 조건에 맞게 못 짰어요.'); return; }
+    d.rot = x; ROT.sel = null; ROT.slot = 0; ROT.from = LU.date; luTouch(); renderLineup(); };
+  const del = box.querySelector('#rotDel'); if(del) del.onclick = ()=>{ if(!confirm('짠 로테이션을 지울까요?')) return; delete d.rot; ROT.sel = null; luTouch(); renderLineup(); };
+  if(d) luBindSave(d);
+  box.querySelectorAll('.rotT.ed [data-cell]').forEach(td=>td.onclick = ()=>{ const [k, i, id] = td.dataset.cell.split('|'), ii = +i, pid = +id, S = ROT.sel;
+    if(S && S.k === k && S.i === ii && S.id !== pid){ const P = d.rot.plan[k][ii]; [P[S.id], P[pid]] = [P[pid], P[S.id]]; ROT.sel = null; luTouch(); }
+    else ROT.sel = S && S.k === k && S.i === ii && S.id === pid ? null : {k, i:ii, id:pid};
+    renderLineup(); });
+};
+})();
+
 function renderLineup(){
   const card = $('luCard'), box = $('luBox'); if(!card || !box) return;
   const writer = canLog();
@@ -4902,8 +5068,9 @@ function renderLineup(){
   const tog = writer ? `<div class="luSeg"><button data-v="0" class="${LU.edit ? '' : 'on'}">보기</button><button data-v="1" class="${LU.edit ? 'on' : ''}">✏️ 편집</button></div>` : '';
   const status = LU.pub ? `<span class="luSt ok">공개됨 · ${agoText(LU.pubAt)}</span>` : `<span class="luSt">아직 공개 전</span>`;
   const head = `<div class="luHead"><h2>${title}</h2>${writer ? status : ''}${tog}</div>`;
-  const tabs = `<div class="luTabs2"><button data-lt="line" class="${LU.tab !== 'tac' ? 'on' : ''}">라인업</button><button data-lt="tac" class="${LU.tab === 'tac' ? 'on' : ''}">전술</button></div>`;
-  if(LU.tab === 'tac'){ box.innerHTML = head + tabs + (LU.edit ? luTacEditHtml() : luTacViewHtml()); luBindTac(); }
+  const tabs = `<div class="luTabs2"><button data-lt="line" class="${!['tac','rot'].includes(LU.tab) ? 'on' : ''}">라인업</button><button data-lt="rot" class="${LU.tab === 'rot' ? 'on' : ''}">쿼터 로테이션</button><button data-lt="tac" class="${LU.tab === 'tac' ? 'on' : ''}">전술</button></div>`;
+  if(LU.tab === 'rot'){ box.innerHTML = head + tabs + rotHtml(); rotBind(box); }
+  else if(LU.tab === 'tac'){ box.innerHTML = head + tabs + (LU.edit ? luTacEditHtml() : luTacViewHtml()); luBindTac(); }
   else if(!LU.edit){ box.innerHTML = head + tabs + luViewHtml(); luBindView(); }
   else { box.innerHTML = head + tabs + luEditHtml(); luBindEdit(); }
   box.querySelectorAll('.luTabs2 button').forEach(b=>b.onclick = ()=>{ LU.tab = b.dataset.lt; LU.sel = null; LU.tsel = null; renderLineup(); });
@@ -5066,7 +5233,7 @@ function luBindEdit(){
 function luSaveBar(d){
   const self = d.mode === 'self';
   return `<div class="luSave">${LU.dirty ? '<span class="luSt warn">저장 안 된 변경 있음</span>' : LU.savedAt ? `<span class="luSt">임시 저장 ${agoText(LU.savedAt)}${LU.by ? ' · ' + esc(LU.by) : ''}</span>` : ''}
-      <span style="flex:1"></span>${LU.pub ? '<button class="ghost small" id="luUnpub">공개 내리기</button>' : ''}<button class="ghost" id="luSaveB">임시 저장</button><button id="luPubB">📢 ${self ? '자체전 팀' : '라인업'}·전술 ${LU.pub ? '다시 공개' : '공개'}</button></div>`;
+      <span style="flex:1"></span>${LU.pub ? '<button class="ghost small" id="luUnpub">공개 내리기</button>' : ''}<button class="ghost" id="luSaveB">임시 저장</button><button id="luPubB">📢 ${self ? '자체전 팀' : '라인업'}·전술${self && d.rot ? '·로테이션' : ''} ${LU.pub ? '다시 공개' : '공개'}</button></div>`;
 }
 function luBindSave(d){
   $('luSaveB').onclick = ()=>luSave(null);
