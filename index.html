@@ -3469,7 +3469,7 @@ startApp();
 
 /* ===================== 선수 로그인 (비밀번호 4자리) · 참석 투표 ===================== */
 const PL_TOKEN_KEY = 'jfc-player-token';
-const APP_VERSION = '2026.12.11-14';   // 화면이 최신인지 확인용 (내 이름 → 메뉴 맨 아래)
+const APP_VERSION = '2026.12.11-15';   // 화면이 최신인지 확인용 (내 이름 → 메뉴 맨 아래)
 let plToken = store.get(PL_TOKEN_KEY), mePid = null;
 let bonds = [], bondsMissing = false;
 let vChanges = [], lateMissing = false;   // 이번 경기 '마감 후 변경' 내역   // 이번 경기 '같은 팀 묶기' [{a, b}]
@@ -4764,6 +4764,10 @@ const LU_KO = {DF:'수비', MF:'미드', FW:'공격'};
 const luFits = (p, g) => g === 'GK' ? !!p.gk : !!g && p.pos.includes(LU_KO[g]);
 const luTag = p => p.gk ? 'GK' : p.pos.map(x=>({공격:'FW', 미드:'MF', 수비:'DF'})[x]).join('/');
 const luTagCls = p => p.gk ? 'GK' : ({공격:'FW', 미드:'MF', 수비:'DF'})[p.pos[0]] || 'MF';
+// 팀 명단 정렬: GK → DF → MF → FW, 같은 포지션은 등번호 순 (게스트는 맨 뒤)
+const LU_PORD = {GK:0, DF:1, MF:2, FW:3};
+const luByPos = (a, b)=>(LU_PORD[luTagCls(a)] - LU_PORD[luTagCls(b)]) || (!!a.isGuest - !!b.isGuest) || (a.number ?? 999) - (b.number ?? 999) || a.name.localeCompare(b.name, 'ko');
+const luPosCount = arr => ['GK', 'DF', 'MF', 'FW'].map(k=>[k, arr.filter(p=>luTagCls(p) === k).length]).filter(x=>x[1]).map(([k, n])=>`${k} ${n}`).join(' · ');
 const luUnit0 = form => ({form, xi: Array(11).fill(null)});
 const luBlank = () => ({mode: 'match', match: {games: [luUnit0('4-4-2'), luUnit0('4-4-2'), luUnit0('4-4-2'), luUnit0('4-4-2')]},
   self: {A: {...luUnit0('4-4-2'), subs: [null, null]}, B: {...luUnit0('4-4-2'), subs: [null, null]}}});
@@ -4866,9 +4870,9 @@ function luViewRosterHtml(d){
   const ids = [...new Set(['A', 'B'].flatMap(k=>[...(d.self[k].team || []), ...d.self[k].xi, ...d.self[k].subs]).filter(x=>x != null && luP(x)))];
   const teamOf = id => placedIn(id) || ['A', 'B'].find(k=>(d.self[k].team || []).includes(id));
   const byNo = (a, b)=>(luP(a).number ?? 999) - (luP(b).number ?? 999) || luName(a).localeCompare(luName(b), 'ko');
-  const sec = k => { const arr = ids.filter(id=>teamOf(id) === k).sort((a, b)=>(d.self[k].xi.includes(b) - d.self[k].xi.includes(a)) || byNo(a, b)); if(!arr.length) return '';
+  const sec = k => { const arr = ids.filter(id=>teamOf(id) === k).sort((a, b)=>(d.self[k].xi.includes(b) - d.self[k].xi.includes(a)) || luByPos(luP(a), luP(b))); if(!arr.length) return '';
     const onF = arr.filter(id=>d.self[k].xi.includes(id)).length;
-    return `<div class="luGrp"><span class="luGrpT ${k}">${k}팀</span><span class="muted">${arr.length}명${onF ? ` · <span class="luOnKey"></span>필드 ${onF}` : ''}</span></div>
+    return `<div class="luGrp"><span class="luGrpT ${k}">${k}팀</span><span class="muted">${arr.length}명 · ${luPosCount(arr.map(luP))}${onF ? ` · <span class="luOnKey"></span>필드 ${onF}` : ''}</span></div>
       <div class="luChips luGrid">${arr.map(id=>{ const p = luP(id), f = d.self[k].xi.includes(id);
         return `<span class="luChip${f ? ' onF' : ''}${id === mePid ? ' me' : ''}"><span class="luPos ${luTagCls(p)}">${luTag(p)}</span><span class="luChipNm">${p.number != null ? `<small>${noLabel(p.number)}</small>` : ''}${esc(p.name)}</span></span>`; }).join('')}</div>`; };
   const body = sec('A') + sec('B');
@@ -5003,9 +5007,9 @@ function luEditHtml(){
             if(!self) return `<div class="luChips">${list.map(p=>chip(p)).join('') || empty}</div>`;
             // 자체전: 팀별로 나눠서 (필드 → 교체 순)
             const byNo = (a, b)=>(a.number ?? 999) - (b.number ?? 999) || a.name.localeCompare(b.name, 'ko');
-            const grp = k => list.filter(p=>luTeamOf(d, p.id) === k).sort((a, b)=>(d.self[k].xi.includes(b.id) - d.self[k].xi.includes(a.id)) || byNo(a, b));
-            const none = list.filter(p=>!luTeamOf(d, p.id)).sort(byNo);
-            const sec = (cls, title, arr)=>arr.length ? `<div class="luGrp"><span class="luGrpT ${cls}">${title}</span><span class="muted">${arr.length}명${cls !== 'N' ? ` · <span class="luOnKey"></span>필드 ${arr.filter(p=>d.self[cls].xi.includes(p.id)).length}` : ''}</span></div><div class="luChips luGrid">${arr.map(p=>chip(p, true)).join('')}</div>` : '';
+            const grp = k => list.filter(p=>luTeamOf(d, p.id) === k).sort((a, b)=>(d.self[k].xi.includes(b.id) - d.self[k].xi.includes(a.id)) || luByPos(a, b));
+            const none = list.filter(p=>!luTeamOf(d, p.id)).sort(luByPos);
+            const sec = (cls, title, arr)=>arr.length ? `<div class="luGrp"><span class="luGrpT ${cls}">${title}</span><span class="muted">${arr.length}명 · ${luPosCount(arr)}${cls !== 'N' ? ` · <span class="luOnKey"></span>필드 ${arr.filter(p=>d.self[cls].xi.includes(p.id)).length}` : ''}</span></div><div class="luChips luGrid">${arr.map(p=>chip(p, true)).join('')}</div>` : '';
             return (sec('N', '팀 없음', none) + sec('A', 'A팀', grp('A')) + sec('B', 'B팀', grp('B'))) || empty; })()}
           <label class="luAll"><input type="checkbox" id="luAll" ${LU.all ? 'checked' : ''}> 참석 투표 안 한 사람도 보기</label>
           <p class="luHow">빈자리를 누르면 선수를 고를 수 있어요. 판의 선수를 누르고 다른 자리를 누르면 서로 바뀌고, 목록의 선수를 누르면 교체, 목록 빈 곳을 누르면 빠져요.</p>
