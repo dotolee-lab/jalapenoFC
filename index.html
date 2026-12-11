@@ -3437,7 +3437,7 @@ startApp();
 
 /* ===================== 선수 로그인 (비밀번호 4자리) · 참석 투표 ===================== */
 const PL_TOKEN_KEY = 'jfc-player-token';
-const APP_VERSION = '2026.12.01-2';   // 화면이 최신인지 확인용 (내 이름 → 메뉴 맨 아래)
+const APP_VERSION = '2026.12.11-1';   // 화면이 최신인지 확인용 (내 이름 → 메뉴 맨 아래)
 let plToken = store.get(PL_TOKEN_KEY), mePid = null;
 let bonds = [], bondsMissing = false;
 let vChanges = [], lateMissing = false;   // 이번 경기 '마감 후 변경' 내역   // 이번 경기 '같은 팀 묶기' [{a, b}]
@@ -4669,7 +4669,29 @@ const LU_F = {
   '4-2-3-1':[['GK',50,90],['LB',14,70],['CB',37,74],['CB',63,74],['RB',86,70],['DM',36,57],['DM',64,57],['LAM',16,36],['CAM',50,38],['RAM',84,36],['ST',50,16]],
   '3-5-2':[['GK',50,90],['CB',26,73],['CB',50,76],['CB',74,73],['LWB',10,48],['CM',32,52],['DM',50,58],['CM',68,52],['RWB',90,48],['ST',36,20],['ST',64,20]],
   '3-4-3':[['GK',50,90],['CB',26,73],['CB',50,76],['CB',74,73],['LM',12,48],['CM',38,52],['CM',62,52],['RM',88,48],['LW',18,22],['ST',50,17],['RW',82,22]],
+  // 9인제 (GK + 8명) — 작은 구장 자체전용
+  '3-3-2':[['GK',50,90],['CB',24,73],['CB',50,76],['CB',76,73],['LM',16,47],['CM',50,51],['RM',84,47],['ST',35,20],['ST',65,20]],
+  '3-2-3':[['GK',50,90],['CB',24,73],['CB',50,76],['CB',76,73],['CM',35,52],['CM',65,52],['LW',17,24],['ST',50,18],['RW',83,24]],
+  '3-4-1':[['GK',50,90],['CB',24,73],['CB',50,76],['CB',76,73],['LM',12,47],['CM',38,52],['CM',62,52],['RM',88,47],['ST',50,18]],
+  '4-3-1':[['GK',50,90],['LB',14,70],['CB',38,74],['CB',62,74],['RB',86,70],['CM',26,50],['CM',50,54],['CM',74,50],['ST',50,18]],
+  '4-2-2':[['GK',50,90],['LB',14,70],['CB',38,74],['CB',62,74],['RB',86,70],['CM',35,51],['CM',65,51],['ST',35,20],['ST',65,20]],
 };
+const LU_N = form => (LU_F[form] || LU_F['4-4-2']).length;                 // 이 포메이션의 인원 (GK 포함)
+const LU_SIZES = [[11, '4-4-2'], [9, '3-3-2']];                           // 인원별 기본 포메이션
+const luFormsOf = n => Object.keys(LU_F).filter(f=>LU_N(f) === n);
+// 포메이션 바꾸기: 인원이 같으면 자리 그대로, 다르면 GK는 GK 자리로·나머지는 포지션 맞춰 다시 앉히고 남는 사람은 교체로
+function luSetForm(u, form){
+  const n = LU_N(form);
+  if(u.xi.length === n){ u.form = form; return; }
+  const old = u.xi.filter(x=>x != null), F = LU_F[form];
+  u.form = form; u.xi = Array(n).fill(null);
+  const left = [];
+  old.forEach(id=>{ const p = luP(id);
+    let i = F.findIndex(([r], k)=>u.xi[k] == null && (r === 'GK' ? !!p?.gk : !p?.gk && p && luFits(p, LU_GROUP(r))));
+    if(i < 0) i = F.findIndex(([r], k)=>u.xi[k] == null && r !== 'GK' && !p?.gk);
+    if(i < 0) left.push(id); else u.xi[i] = id; });
+  left.forEach(id=>{ const k = u.xi.indexOf(null); if(k >= 0 && !(F[k][0] === 'GK')) u.xi[k] = id; else if(u.subs){ const e = u.subs.indexOf(null); if(e >= 0) u.subs[e] = id; else u.subs.push(id); } });
+}
 const LU_GROUP = r => r === 'GK' ? 'GK' : ['LB','CB','RB','LWB','RWB'].includes(r) ? 'DF' : ['ST','LW','RW'].includes(r) ? 'FW' : 'MF';
 const LU_KO = {DF:'수비', MF:'미드', FW:'공격'};
 const luFits = (p, g) => g === 'GK' ? !!p.gk : !!g && p.pos.includes(LU_KO[g]);
@@ -4782,7 +4804,7 @@ function luViewHtml(){
   if(!d) return `<p class="muted">라인업이 공개되면 여기에 경기장 모양 그대로 보여요.</p>`;
   if(d.mode === 'self'){
     const meT = mePid && ['A', 'B'].find(k=>d.self[k].xi.includes(mePid) || d.self[k].subs.includes(mePid));
-    return `<p class="luMeta">🆚 자체전 · A팀 ${d.self.A.form} vs B팀 ${d.self.B.form}${meT ? ` · <b>나는 ${meT}팀</b>` : ''}</p>${luPitchHtml(d, 0, false)}${luSubsHtml(d, false)}`;
+    return `<p class="luMeta">🆚 자체전 ${LU_N(d.self.A.form)} : ${LU_N(d.self.A.form)} · A팀 ${d.self.A.form} vs B팀 ${d.self.B.form}${meT ? ` · <b>나는 ${meT}팀</b>` : ''}</p>${luPitchHtml(d, 0, false)}${luSubsHtml(d, false)}`;
   }
   const gs = d.match.games, cur = Math.min(LU.vcur, gs.length - 1);
   const mine = mePid ? gs.map((g, i)=>g.xi.includes(mePid) ? i + 1 : null).filter(Boolean) : [];
@@ -4832,17 +4854,20 @@ function luFill(key){
 function luEditHtml(){
   const d = LU.data, self = d.mode === 'self', pool = luPool();
   if(!self) LU.cur = Math.min(LU.cur, d.match.games.length - 1);
-  const fo = (k)=>`<select class="luForm" data-k="${k}">${Object.keys(LU_F).map(f=>`<option ${f === luUnit(d, k, LU.cur).form ? 'selected' : ''}>${f}</option>`).join('')}</select>`;
+  const selfN = LU_N(d.self.A.form);
+  const fo = (k)=>{ const cur = luUnit(d, k, LU.cur).form;
+    return `<select class="luForm" data-k="${k}">${(self ? [[selfN]] : LU_SIZES).map(([n])=>`<optgroup label="${n}인제">${luFormsOf(n).map(f=>`<option ${f === cur ? 'selected' : ''}>${f}</option>`).join('')}</optgroup>`).join('')}</select>`; };
   const top = self
-    ? ['A', 'B'].map(k=>`<div class="luRow"><span class="luTL ${k}">${k}팀 ${d.self[k].xi.filter(x=>x != null).length}/11</span>${fo(k)}<button class="ghost small" data-fill="${k}">채우기</button></div>`).join('')
-    : `<div class="luTabs">${d.match.games.map((g, i)=>`<button class="${i === LU.cur ? 'on' : ''}" data-gi="${i}">${i + 1}경기 <small>${g.xi.filter(x=>x != null).length}/11</small></button>`).join('')}<button class="add" id="luAddG">＋ 경기 추가</button></div>
+    ? `<div class="luRow"><span class="muted" style="font-size:13px;font-weight:700">인원</span><div class="luSeg">${LU_SIZES.map(([n])=>`<button data-size="${n}" class="${n === selfN ? 'on' : ''}">${n} : ${n}</button>`).join('')}</div></div>`
+      + ['A', 'B'].map(k=>`<div class="luRow"><span class="luTL ${k}">${k}팀 ${d.self[k].xi.filter(x=>x != null).length}/${LU_N(d.self[k].form)}</span>${fo(k)}<button class="ghost small" data-fill="${k}">채우기</button></div>`).join('')
+    : `<div class="luTabs">${d.match.games.map((g, i)=>`<button class="${i === LU.cur ? 'on' : ''}" data-gi="${i}">${i + 1}경기 <small>${g.xi.filter(x=>x != null).length}/${LU_N(g.form)}</small></button>`).join('')}<button class="add" id="luAddG">＋ 경기 추가</button></div>
        <div class="luRow">${fo('G')}${LU.cur ? '<button class="ghost small" id="luCopy">⬅ 이전 경기 그대로</button>' : ''}<button class="ghost small" data-fill="G">적게 뛴 사람 우선 채우기</button><span style="flex:1"></span>${d.match.games.length > 1 ? '<button class="ghost small" id="luDelG" style="color:var(--danger)">경기 삭제</button>' : ''}</div>`;
   const rest = pool.filter(p=>!luTeamOf(d, p.id));
   const list = (self ? pool : rest).filter(p=>LU.filter === '전체' || (LU.filter === 'GK' ? p.gk : p.pos.includes(LU_KO[LU.filter])))
     .sort((a, b)=>self ? (!!luTeamOf(d, a.id)) - (!!luTeamOf(d, b.id)) : luApps(d, a.id) - luApps(d, b.id));
   const benchTitle = self ? `👥 아직 팀 없는 사람 · ${rest.length}명 / ${pool.length}명` : `🪑 이번 경기 쉬는 사람 · ${rest.length}명`;
   const save = luSaveBar(d);
-  return `<div class="luMode"><button data-m="match" class="${self ? '' : 'on'}">⚔️ 매치<small>상대팀 · 경기별 로테이션</small></button><button data-m="self" class="${self ? 'on' : ''}">🆚 자체전<small>우리끼리 A 11 : B 11</small></button></div>
+  return `<div class="luMode"><button data-m="match" class="${self ? '' : 'on'}">⚔️ 매치<small>상대팀 · 경기별 로테이션</small></button><button data-m="self" class="${self ? 'on' : ''}">🆚 자체전<small>우리끼리 A ${selfN} : B ${selfN}</small></button></div>
     <div class="luEdit">
       <div class="luMain">${top}${luPitchHtml(d, LU.cur, true)}${self ? luSubsHtml(d, true) : ''}</div>
       <div class="luSide">
@@ -4862,7 +4887,12 @@ function luBindEdit(){
   box.querySelectorAll('.luSlot').forEach(el=>el.onclick = e=>{ e.stopPropagation(); luTap({key: el.dataset.k, where: 'xi', idx: +el.dataset.i}); });
   box.querySelectorAll('.luSub[data-i]').forEach(el=>el.onclick = e=>{ e.stopPropagation(); luTap({key: el.dataset.k, where: 'subs', idx: +el.dataset.i}); });
   box.querySelectorAll('[data-add]').forEach(el=>el.onclick = ()=>{ d.self[el.dataset.add].subs.push(null); luTouch(); renderLineup(); });
-  box.querySelectorAll('.luForm').forEach(s=>s.onchange = ()=>{ luUnit(d, s.dataset.k, LU.cur).form = s.value; luTouch(); renderLineup(); });
+  box.querySelectorAll('.luForm').forEach(s=>s.onchange = ()=>{ luSetForm(luUnit(d, s.dataset.k, LU.cur), s.value); LU.sel = null; luTouch(); renderLineup(); });
+  box.querySelectorAll('[data-size]').forEach(b=>b.onclick = ()=>{               // 자체전 인원 (11:11 / 9:9)
+    const n = +b.dataset.size; if(LU_N(d.self.A.form) === n) return;
+    const f = LU_SIZES.find(x=>x[0] === n)[1];
+    ['A', 'B'].forEach(k=>luSetForm(d.self[k], f)); LU.sel = null; luTouch(); renderLineup();
+    plToast(`${n} : ${n}로 바꿨어요. 남는 사람은 교체 칸으로 옮겼어요`); });
   box.querySelectorAll('[data-fill]').forEach(b=>b.onclick = ()=>{ luFill(b.dataset.fill); LU.sel = null; renderLineup(); plToast('빈자리를 채웠어요'); });
   box.querySelectorAll('[data-gi]').forEach(b=>b.onclick = ()=>{ LU.cur = +b.dataset.gi; LU.sel = null; renderLineup(); });
   if($('luAddG')) $('luAddG').onclick = ()=>{ d.match.games.push(luUnit0(luUnit(d, 'G', LU.cur).form)); LU.cur = d.match.games.length - 1; LU.sel = null; luTouch(); renderLineup(); };
@@ -4888,9 +4918,9 @@ function luSaveBar(d){
 function luBindSave(d){
   $('luSaveB').onclick = ()=>luSave(null);
   $('luPubB').onclick = ()=>{
-    const lack = d.mode === 'self' ? ['A', 'B'].map(k=>[k + '팀', d.self[k].xi.filter(x=>x != null).length]).filter(([, c])=>c < 11)
-      : d.match.games.map((g, i)=>[(i + 1) + '경기', g.xi.filter(x=>x != null).length]).filter(([, c])=>c < 11);
-    if(lack.length && !confirm(`빈자리가 있어요: ${lack.map(([n, c])=>`${n} ${c}/11`).join(', ')}\n그래도 공개할까요?`)) return;
+    const lack = d.mode === 'self' ? ['A', 'B'].map(k=>[k + '팀', d.self[k].xi.filter(x=>x != null).length, LU_N(d.self[k].form)]).filter(([, c, n])=>c < n)
+      : d.match.games.map((g, i)=>[(i + 1) + '경기', g.xi.filter(x=>x != null).length, LU_N(g.form)]).filter(([, c, n])=>c < n);
+    if(lack.length && !confirm(`빈자리가 있어요: ${lack.map(([n, c, t])=>`${n} ${c}/${t}`).join(', ')}\n그래도 공개할까요?`)) return;
     luSave(true);
   };
   if($('luUnpub')) $('luUnpub').onclick = ()=>{ if(confirm('공개한 라인업·전술을 내릴까요? (편집한 내용은 남아요)')) luSave(false); };
