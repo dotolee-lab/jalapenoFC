@@ -177,6 +177,9 @@
   .luChipNm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}.luChipNm small{font-size:11px;color:var(--muted);margin-right:3px}
   .luOnKey{display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--accent2);border:1px solid var(--accent);margin-right:3px;vertical-align:-1px}
   .luChip.onF{background:var(--accent2);border-color:var(--accent)}
+  .luMove{display:flex;flex-wrap:wrap;align-items:center;gap:6px;background:#fff8e1;border:1px solid #f3dc9a;border-radius:10px;padding:8px 10px;margin:8px 0}
+  .luMove > span{flex:1 1 100%;font-size:14px}
+  .luMv.A{background:var(--luA)} .luMv.B{background:var(--luB)}
   .luChip.me{box-shadow:0 0 0 2px var(--luGold)}   /* 공개 화면: 내 칸 */   /* 필드에 배치된 선수 */
   .luPos{font-size:10px;font-weight:900;border-radius:5px;padding:1px 5px;color:#fff;background:#2f8a4a}
   .luPos.GK{background:#b8860b}.luPos.DF{background:#3a6ea5}.luPos.FW{background:#c0392b}
@@ -3529,7 +3532,7 @@ startApp();
 
 /* ===================== 선수 로그인 (비밀번호 4자리) · 참석 투표 ===================== */
 const PL_TOKEN_KEY = 'jfc-player-token';
-const APP_VERSION = '2026.12.12-1';   // 화면이 최신인지 확인용 (내 이름 → 메뉴 맨 아래)
+const APP_VERSION = '2026.12.12-2';   // 화면이 최신인지 확인용 (내 이름 → 메뉴 맨 아래)
 let plToken = store.get(PL_TOKEN_KEY), mePid = null;
 let bonds = [], bondsMissing = false;
 let vChanges = [], lateMissing = false;   // 이번 경기 '마감 후 변경' 내역   // 이번 경기 '같은 팀 묶기' [{a, b}]
@@ -5178,6 +5181,9 @@ function luEditHtml(){
       <div class="luMain">${pubNote}${top}${luPitchHtml(d, LU.cur, true)}${self ? luSubsHtml(d, true) : ''}</div>
       <div class="luSide">
         <div class="luBench"><b>${benchTitle}</b>
+          ${self && LU.sel?.kind === 'player' && luP(LU.sel.id) ? (()=>{ const id = LU.sel.id, t = luTeamOf(d, id);
+            return `<div class="luMove"><span><b>${esc(luName(id))}</b> ${t ? `<small class="muted">지금 ${t}팀</small>` : '<small class="muted">팀 없음</small>'}</span>
+              ${['A', 'B'].filter(k=>k !== t).map(k=>`<button class="small luMv ${k}" data-mv="${k}">${k}팀으로</button>`).join('')}${t ? '<button class="ghost small" data-mv="">팀에서 빼기</button>' : ''}</div>`; })() : ''}
           <div class="luFilters">${['전체', 'GK', 'DF', 'MF', 'FW'].map(f=>`<button class="${LU.filter === f ? 'on' : ''}" data-f="${f}">${f}</button>`).join('')}</div>
           ${(()=>{ const chip = (p, grp)=>{ const t = luTeamOf(d, p.id), onF = self && t && d.self[t].xi.includes(p.id);
               return `<button class="luChip${LU.sel?.kind === 'player' && LU.sel.id === p.id ? ' sel' : ''}${t && self && !grp ? ' assigned' : ''}${onF ? ' onF' : ''}" data-id="${p.id}"${onF ? ' title="필드에 배치됨"' : ''}><span class="luPos ${luTagCls(p)}">${luTag(p)}</span><span class="luChipNm">${p.number != null ? `<small>${noLabel(p.number)}</small>` : ''}${esc(p.name)}</span>${self ? '' : `<span class="luCnt">${luApps(d, p.id)}경기</span>`}</button>`; };
@@ -5190,7 +5196,7 @@ function luEditHtml(){
             const sec = (cls, title, arr)=>arr.length ? `<div class="luGrp"><span class="luGrpT ${cls}">${title}</span><span class="muted">${arr.length}명 · ${luPosCount(arr)}${cls !== 'N' ? ` · <span class="luOnKey"></span>필드 ${arr.filter(p=>d.self[cls].xi.includes(p.id)).length}` : ''}</span></div><div class="luChips luGrid">${arr.map(p=>chip(p, true)).join('')}</div>` : '';
             return (sec('N', '팀 없음', none) + sec('A', 'A팀', grp('A')) + sec('B', 'B팀', grp('B'))) || empty; })()}
           <label class="luAll"><input type="checkbox" id="luAll" ${LU.all ? 'checked' : ''}> 참석 투표 안 한 사람도 보기</label>
-          <p class="luHow">빈자리를 누르면 선수를 고를 수 있어요. 판의 선수를 누르고 다른 자리를 누르면 서로 바뀌고, 목록의 선수를 누르면 교체, 목록 빈 곳을 누르면 빠져요.</p>
+          <p class="luHow">빈자리를 누르면 선수를 고를 수 있어요. 판의 선수를 누르고 다른 자리를 누르면 서로 바뀌고, 목록의 선수를 누르면 교체, 목록 빈 곳을 누르면 빠져요.${self ? ' 목록에서 선수를 누르면 A·B팀으로 옮길 수도 있어요.' : ''}</p>
         </div>
         ${self ? '' : `<details class="luRotBox" open><summary>📊 출전 현황</summary>${luRotHtml(d, pool)}</details>`}
       </div>
@@ -5224,6 +5230,11 @@ function luBindEdit(){
     if(LU.sel?.kind === 'slot'){ const r = LU.sel; LU.sel = null; luPut(r, id); return; }
     LU.sel = LU.sel?.kind === 'player' && LU.sel.id === id ? null : {kind: 'player', id}; renderLineup();
   });
+  // 선수 팀 옮기기 (자체전): 고른 선수를 A·B팀 명단으로 / 팀에서 빼기
+  box.querySelectorAll('[data-mv]').forEach(b=>b.onclick = e=>{ e.stopPropagation(); const id = LU.sel?.id, k = b.dataset.mv; if(id == null) return;
+    luRemove(d, id); ['A', 'B'].forEach(x=>{ d.self[x].team = (d.self[x].team || []).filter(y=>y !== id); });
+    if(k) d.self[k].team.push(id);
+    LU.sel = null; luTouch(); renderLineup(); plToast(k ? `${luName(id)} → ${k}팀` : `${luName(id)}을(를) 팀에서 뺐어요`); });
   const bench = box.querySelector('.luBench');
   bench.onclick = ()=>{ const s = LU.sel; if(s?.kind === 'slot'){ luUnit(d, s.key, LU.cur)[s.where][s.idx] = null; LU.sel = null; luTouch(); renderLineup(); } };
   $('luAll').onclick = e=>e.stopPropagation();
