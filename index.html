@@ -2073,6 +2073,7 @@ $('migrate').onclick = async ()=>{
 let cancelMissing = false, goalEvMissing = false;   // goalEvMissing: 경기별 골·어시 칸(35번 SQL) 아직 없음
 const cancelledOn = date => days.find(d=>d.played_on === date && d.cancelled) || null;
 let statsAll = [];
+let bothDays = [], bothStats = [];   // 출석·지각·노쇼·구장 예약은 풋살·축구 합쳐서 (같은 날은 1번)
 let days = [], games = [], stats = [], selectedDayId = null, bookingColumnMissing = false, lateColumnsMissing = false, venueColumnMissing = false, awardYear = null,
     coffeeMissing = false, amountsMissing = false, coffeeAmounts = [], showCoffeeAmount = true;
 const showAmounts = () => !amountsMissing && (showCoffeeAmount || isAdmin());
@@ -2123,8 +2124,10 @@ async function loadRecords(){
     $('statsBox').innerHTML = `<p class="muted">기록을 불러오지 못했어요: ${esc(err.message)}<br>Supabase에서 setup-records.sql을 실행했는지 확인해 주세요.</p>`;
     return;
   }
-  days = d.data.map(x=>({...x, sport: x.sport || 'futsal', bookers: x.bookers || [], lates: x.lates || [], noshows: x.noshows || [], coffee_teams: x.coffee_teams || [], coffee_payers: x.coffee_payers || []}))
-    .filter(x=>x.sport === SPORT);                       // 지금 종목의 경기일만
+  const allDays = d.data.map(x=>({...x, sport: x.sport || 'futsal', bookers: x.bookers || [], lates: x.lates || [], noshows: x.noshows || [], coffee_teams: x.coffee_teams || [], coffee_payers: x.coffee_payers || []}));
+  days = allDays.filter(x=>x.sport === SPORT);           // 지금 종목의 경기일만
+  bothDays = allDays.filter(x=>!x.cancelled);
+  { const ok = new Set(bothDays.map(x=>x.id)); bothStats = s.data.filter(x=>ok.has(x.day_id) && !isGuestPid(x.player_id)); }
   // 취소된 경기일: 날짜는 남기고, 출석·경기·기록·커피 금액은 집계에서 뺌 (DB에는 그대로 → 취소를 풀면 돌아옴)
   const dayIds = new Set(days.filter(x=>!x.cancelled).map(x=>x.id));
   games = g.data.filter(x=>dayIds.has(x.day_id)); statsAll = s.data.filter(x=>dayIds.has(x.day_id));
@@ -2230,11 +2233,17 @@ function aggregate(period){
   const agg = new Map(players.filter(p=>!p.isGuest).map(p=>[p.id, {id:p.id, name:p.name, att:0, w:0, d:0, l:0, g:0, a:0, mvp:0, bk:0, late:0, ns:0, cf:0, cl:0, cfAmt:0}]));
   days.forEach(d=>{
     if(!inDate(d.played_on) || d.cancelled) return;
-    (d.bookers || []).forEach(pid=>{ const x = agg.get(pid); if(x) x.bk++; });
-    (d.lates || []).forEach(pid=>{ const x = agg.get(pid); if(x) x.late++; });
-    (d.noshows || []).forEach(pid=>{ const x = agg.get(pid); if(x) x.ns++; });
     (d.coffee_payers || []).forEach(pid=>{ const x = agg.get(pid); if(x) x.cf++; });
   });
+  // 출석·지각·노쇼·구장 예약: 풋살·축구 합쳐서, 같은 날은 1번만
+  const once = {att: new Set(), late: new Set(), ns: new Set(), bk: new Set()};
+  const mark = (k, pid, date)=>{ const x = agg.get(pid); if(x && !once[k].has(pid + ':' + date)){ once[k].add(pid + ':' + date); x[k]++; } };
+  const bothDate = Object.fromEntries(bothDays.map(x=>[x.id, x.played_on]));
+  bothDays.forEach(d=>{ if(!inDate(d.played_on)) return;
+    (d.bookers || []).forEach(pid=>mark('bk', pid, d.played_on));
+    (d.lates || []).forEach(pid=>mark('late', pid, d.played_on));
+    (d.noshows || []).forEach(pid=>mark('ns', pid, d.played_on)); });
+  bothStats.forEach(r=>{ const dt = bothDate[r.day_id]; if(inDate(dt)) mark('att', r.player_id, dt); });
   // 커피 내기 진 팀 선수 = 내기 패, 금액은 공개된 경우에만 데이터가 있음
   const coffeeTeamsOf = Object.fromEntries(days.map(d=>[d.id, d.coffee_teams || []]));
   stats.forEach(r=>{ if(r.team && inPeriod(r.day_id) && coffeeTeamsOf[r.day_id]?.includes(r.team)){ const x = agg.get(r.player_id); if(x) x.cl++; } });
@@ -2242,7 +2251,7 @@ function aggregate(period){
   stats.forEach(r=>{
     const x = agg.get(r.player_id);
     if(!x || !inPeriod(r.day_id)) return;
-    x.att++; x.g += r.goals; x.a += r.assists; if(r.mvp) x.mvp++;
+    x.g += r.goals; x.a += r.assists; if(r.mvp) x.mvp++;
     const res = dayResults(r.day_id, r.team); x.w += res.w; x.d += res.d; x.l += res.l;
   });
   return [...agg.values()].map(x=>({...x, gp: x.w + x.d + x.l, rate: (x.w + x.d + x.l) ? x.w / (x.w + x.d + x.l) : -1}));
@@ -2263,10 +2272,12 @@ const LEADER_CARDS = {
 };
 // 지금까지 이어지고 있는 연속 출석 (최근 경기일부터 거꾸로, 빠진 날에서 멈춤)
 function attendanceStreaks(){
-  const past = days.filter(d=>d.played_on <= todayStr() && !d.cancelled);   // 최신순, 취소된 날은 건너뜀
-  const attended = new Set(stats.map(r=>r.day_id + ':' + r.player_id));
+  // 풋살·축구 합쳐서 날짜 기준 (최신순, 취소된 날은 건너뜀)
+  const past = [...new Set(bothDays.filter(d=>d.played_on <= todayStr()).map(d=>d.played_on))].sort().reverse();
+  const dateOf = Object.fromEntries(bothDays.map(d=>[d.id, d.played_on]));
+  const attended = new Set(bothStats.map(r=>dateOf[r.day_id] + ':' + r.player_id));
   const out = {};
-  players.forEach(p=>{ let n = 0; for(const d of past){ if(attended.has(d.id + ':' + p.id)) n++; else break; } out[p.id] = n; });
+  players.forEach(p=>{ let n = 0; for(const dt of past){ if(attended.has(dt + ':' + p.id)) n++; else break; } out[p.id] = n; });
   return out;
 }
 const cardVal = (r, k, unit) => unit === '원' ? won(r[k]) : `${r[k]}${unit}`;
@@ -3469,7 +3480,7 @@ startApp();
 
 /* ===================== 선수 로그인 (비밀번호 4자리) · 참석 투표 ===================== */
 const PL_TOKEN_KEY = 'jfc-player-token';
-const APP_VERSION = '2026.12.11-15';   // 화면이 최신인지 확인용 (내 이름 → 메뉴 맨 아래)
+const APP_VERSION = '2026.12.11-16';   // 화면이 최신인지 확인용 (내 이름 → 메뉴 맨 아래)
 let plToken = store.get(PL_TOKEN_KEY), mePid = null;
 let bonds = [], bondsMissing = false;
 let vChanges = [], lateMissing = false;   // 이번 경기 '마감 후 변경' 내역   // 이번 경기 '같은 팀 묶기' [{a, b}]
