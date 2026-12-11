@@ -206,7 +206,7 @@
   .luTabs2{display:flex;gap:6px;margin:0 0 12px;border-bottom:2px solid var(--line)}
   /* 쿼터 로테이션 */
   .rotBar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 10px}
-  .rotBar .lb{font-weight:700;color:var(--muted);font-size:13px}
+  .rotBar .rotLb{font-weight:700;color:var(--muted);font-size:13px;margin-left:4px}
   .rotSeg{display:inline-flex;background:var(--head);border-radius:10px;padding:3px}
   .rotSeg button{background:none;color:var(--muted);padding:5px 10px;border-radius:8px;font-weight:700;font-size:13px}
   .rotSeg button.on{background:var(--card);color:var(--text);box-shadow:0 1px 3px #0002}
@@ -3532,7 +3532,7 @@ startApp();
 
 /* ===================== 선수 로그인 (비밀번호 4자리) · 참석 투표 ===================== */
 const PL_TOKEN_KEY = 'jfc-player-token';
-const APP_VERSION = '2026.12.12-2';   // 화면이 최신인지 확인용 (내 이름 → 메뉴 맨 아래)
+const APP_VERSION = '2026.12.12-4';   // 화면이 최신인지 확인용 (내 이름 → 메뉴 맨 아래)
 let plToken = store.get(PL_TOKEN_KEY), mePid = null;
 let bonds = [], bondsMissing = false;
 let vChanges = [], lateMissing = false;   // 이번 경기 '마감 후 변경' 내역   // 이번 경기 '같은 팀 묶기' [{a, b}]
@@ -4945,7 +4945,7 @@ function luViewRosterHtml(d){
 /* ---------- 쿼터 로테이션 (자체전 · 쉬는 시간 고르게) ---------- */
 (function(){
 const ON = 9;   // 9:9 → 쿼터마다 필드에 8명 (키퍼 따로)
-const ROT = {slot:0, sel:null, Q:5, mode:'last2', from:null};
+const ROT = {slot:0, sel:null, Q:5, mode:'last2', from:null, gLess:true};   // gLess: 게스트가 회원보다 덜 뛰게
 const isG = id => !!luP(id)?.isGuest;
 const sym = {F:'필드', R:'휴식', G:'🧤', REF:'주심', LN:'선심', REC:'기록'};
 const cls = v => v === 'F' ? 'rF' : v === 'R' ? 'rR' : v === 'G' ? 'rG' : 'rD';
@@ -4962,7 +4962,7 @@ function restPlan(ids, gLoad, sl){
   const order = shuffle(sl.map((_, i)=>i)).sort((a,b)=>sl[b].min - sl[a].min);
   for(const q of order){
     const c = ids.filter(x=>!rest[q-1]?.includes(x) && !rest[q+1]?.includes(x))
-      .map(x=>[x, offMin[x] + Math.random() * 8]).sort((a,b)=>a[1]-b[1]);
+      .map(x=>[x, offMin[x] - (ROT.gLess && isG(x) ? 15 : 0) + Math.random() * 8]).sort((a,b)=>a[1]-b[1]);   // 게스트가 먼저 쉼
     if(c.length < off) return null;
     c.slice(0, off).forEach(([x])=>{ rest[q].push(x); offMin[x] += sl[q].min; if(isG(x)) gLoad[q]++; });
   }
@@ -4975,10 +4975,14 @@ function roll(){
   for(let t=0; t<1500; t++){
     const gLoad = Array(sl.length).fill(0), R = {A:restPlan(ids.A, gLoad, sl)}; if(!R.A) continue; R.B = restPlan(ids.B, gLoad, sl); if(!R.B) continue;
     const out = {}; ['A','B'].forEach(k=>out[k] = R[k].rest.map(r=>Object.fromEntries(ids[k].map(id=>[id, r.includes(id) ? 'R' : 'F']))));
-    const score = ['A','B'].reduce((s,k)=>{ const m = ids[k].map(id=>fieldMin(out[k], sl, id)); const lo = Math.min(...m), hi = Math.max(...m); return s + (hi-lo)*10 + m.filter(v=>v===lo).length; }, 0);
+    const score = ['A','B'].reduce((s,k)=>{ const m = ids[k].map(id=>fieldMin(out[k], sl, id)); const lo = Math.min(...m), hi = Math.max(...m);
+      // 게스트는 무조건 회원보다 덜 뛰는 쪽(가장 적게 뛰는 그룹)에 · 회원끼리는 최대한 고르게
+      const gOver = ROT.gLess ? ids[k].filter(id=>isG(id) && fieldMin(out[k], sl, id) > lo).length : 0;
+      const mem = ids[k].filter(id=>!isG(id)).map(id=>fieldMin(out[k], sl, id)), mlo = Math.min(...mem), mhi = Math.max(...mem);
+      return s + gOver * 1000 + (hi-lo)*10 + (mhi-mlo)*10 + m.filter(v=>v===lo).length; }, 0);
     if(score < bestScore){ bestScore = score; best = out; }
   }
-  return best ? {Q:ROT.Q, mode:ROT.mode, slots:sl, plan:best} : null;
+  return best ? {Q:ROT.Q, mode:ROT.mode, gLess:ROT.gLess, slots:sl, plan:best} : null;
 }
 
 const nm = id => { const p = luP(id); return `${p?.number != null ? `<small>${noLabel(p.number)}</small>` : ''}${esc(p?.name || '?')}`; };
@@ -5025,14 +5029,16 @@ window.rotHtml = function(){
   const R = d.rot && d.rot.plan ? d.rot : null;
   if(R) ROT.slot = Math.min(ROT.slot, R.slots.length - 1);
   if(edit){
-    if(R && ROT.from !== LU.date){ ROT.Q = R.Q; ROT.mode = R.mode; ROT.from = LU.date; }
+    if(R && ROT.from !== LU.date){ ROT.Q = R.Q; ROT.mode = R.mode; ROT.gLess = R.gLess !== false; ROT.from = LU.date; }
+    const changed = R && (R.Q !== ROT.Q || R.mode !== ROT.mode || (R.gLess !== false) !== ROT.gLess);
     const stale = R && ['A','B'].some(k=>{ const a = Object.keys(R.plan[k][0]).map(Number).sort().join(), b = teamIds(k).sort().join(); return a !== b; });
-    const bar = `<div class="rotBar"><span class="lb">쿼터</span><div class="rotSeg">${[4,5,6].map(n=>`<button data-rq="${n}" class="${n===ROT.Q?'on':''}">${n}</button>`).join('')}</div>
-      <span class="lb">교체</span><div class="rotSeg">${[['q','쿼터마다'],['last2','마지막 2쿼터만 10분'],['all','전부 10분']].map(([m,l])=>`<button data-rm="${m}" class="${m===ROT.mode?'on':''}">${l}</button>`).join('')}</div>
+    const bar = `<div class="rotBar"><span class="rotLb">쿼터</span><div class="rotSeg">${[4,5,6].map(n=>`<button data-rq="${n}" class="${n===ROT.Q?'on':''}">${n}</button>`).join('')}</div>
+      <span class="rotLb">교체</span><div class="rotSeg">${[['q','쿼터마다'],['last2','마지막 2쿼터만 10분'],['all','전부 10분']].map(([m,l])=>`<button data-rm="${m}" class="${m===ROT.mode?'on':''}">${l}</button>`).join('')}</div>
+      <span class="rotLb">게스트</span><div class="rotSeg"><button data-rg="1" class="${ROT.gLess ? 'on' : ''}">회원보다 덜 뛰게</button><button data-rg="0" class="${ROT.gLess ? '' : 'on'}">똑같이</button></div>
       <button id="rotRoll">🎲 ${R ? '다시 짜기' : '자동 짜기'}</button>${R ? '<button class="ghost small" id="rotDel">지우기</button>' : ''}</div>`;
     if(!R) return bar + `<div class="rotEmpty"><b>아직 로테이션이 없어요</b><p class="muted" style="margin:6px 0 0">팀 명단(A ${teamIds('A').length}명 · B ${teamIds('B').length}명) 기준으로 쉬는 시간을 고르게 나눠 줘요. 짠 다음 아래 📢 공개를 누르면 선수들도 볼 수 있어요.</p></div>` + luSaveBar(d);
-    return bar + (stale ? `<p class="warn" style="margin:0 0 8px;font-size:13px;font-weight:700">⚠️ 짠 뒤에 팀 명단이 바뀌었어요. '다시 짜기'를 눌러 주세요.</p>` : '')
-      + `<p class="muted" style="font-size:12.5px;margin:0 0 4px">${R.Q}쿼터 · ${{q:'쿼터마다', last2:'마지막 2쿼터만 10분', all:'전부 10분'}[R.mode]} 교체 · 칸 두 개를 차례로 누르면 같은 시간대 안에서 서로 바뀌어요 (필드 ↔ 휴식)</p>`
+    return bar + (changed && !stale ? `<p class="muted" style="margin:0 0 8px;font-size:13px;font-weight:700">설정을 바꿨어요. '다시 짜기'를 누르면 적용돼요.</p>` : '') + (stale ? `<p class="warn" style="margin:0 0 8px;font-size:13px;font-weight:700">⚠️ 짠 뒤에 팀 명단이 바뀌었어요. '다시 짜기'를 눌러 주세요.</p>` : '')
+      + `<p class="muted" style="font-size:12.5px;margin:0 0 4px">${R.Q}쿼터 · ${{q:'쿼터마다', last2:'마지막 2쿼터만 10분', all:'전부 10분'}[R.mode]} 교체 · 게스트 ${R.gLess === false ? '똑같이' : '덜 뛰게'} · 칸 두 개를 차례로 누르면 같은 시간대 안에서 서로 바뀌어요 (필드 ↔ 휴식)</p>`
       + tableHtml(R, true) + `<div class="rotLbl" style="font-size:14px;margin:16px 0 6px;color:var(--text)">시간대별로 보기 <span class="muted" style="font-weight:600">(공개하면 선수들도 이렇게 봐요)</span></div>`
       + `<div class="rotTabs">${R.slots.map((_,i)=>`<button data-rs="${i}" class="${i===ROT.slot?'on':''}">${slotName(R.slots, i)}</button>`).join('')}</div>` + slotHtml(R, ROT.slot) + luSaveBar(d);
   }
@@ -5045,6 +5051,7 @@ window.rotBind = function(box){
   const d = LU.edit ? LU.data : null;
   box.querySelectorAll('[data-rq]').forEach(b=>b.onclick = ()=>{ ROT.Q = +b.dataset.rq; renderLineup(); });
   box.querySelectorAll('[data-rm]').forEach(b=>b.onclick = ()=>{ ROT.mode = b.dataset.rm; renderLineup(); });
+  box.querySelectorAll('[data-rg]').forEach(b=>b.onclick = ()=>{ ROT.gLess = b.dataset.rg === '1'; renderLineup(); });
   box.querySelectorAll('[data-rs]').forEach(b=>b.onclick = ()=>{ ROT.slot = +b.dataset.rs; renderLineup(); });
   const r = box.querySelector('#rotRoll'); if(r) r.onclick = ()=>{
     if(teamIds('A').length < ON - 1 || teamIds('B').length < ON - 1){ alert(`팀마다 최소 ${ON - 1}명이 있어야 짤 수 있어요.`); return; }
