@@ -3469,7 +3469,7 @@ startApp();
 
 /* ===================== 선수 로그인 (비밀번호 4자리) · 참석 투표 ===================== */
 const PL_TOKEN_KEY = 'jfc-player-token';
-const APP_VERSION = '2026.12.11-13';   // 화면이 최신인지 확인용 (내 이름 → 메뉴 맨 아래)
+const APP_VERSION = '2026.12.11-14';   // 화면이 최신인지 확인용 (내 이름 → 메뉴 맨 아래)
 let plToken = store.get(PL_TOKEN_KEY), mePid = null;
 let bonds = [], bondsMissing = false;
 let vChanges = [], lateMissing = false;   // 이번 경기 '마감 후 변경' 내역   // 이번 경기 '같은 팀 묶기' [{a, b}]
@@ -4880,14 +4880,14 @@ function renderLineup(){
   const writer = canLog();
   if(SPORT !== 'soccer' || (LU.missing && !writer)){ card.style.display = 'none'; return; }
   card.style.display = '';
-  const title = `⚽ 라인업${LU.date ? ` <span class="muted" style="font-weight:600;font-size:14px">${fmtDay(LU.date)}</span>` : ''}`;
+  const title = `라인업${LU.date ? ` <span class="muted" style="font-weight:600;font-size:14px">${fmtDay(LU.date)}</span>` : ''}`;
   if(LU.missing){ box.innerHTML = `<h2>${title}</h2><p class="muted">라인업 판을 쓰려면 Supabase에서 37-setup-soccer-lineup.sql을 먼저 실행해 주세요.</p>`; return; }
   if(!LU.date){ box.innerHTML = `<h2>${title}</h2><p class="muted">예정된 축구 경기 일정이 없어요. 일정에 축구 '경기'를 넣으면 라인업을 짤 수 있어요.</p>`; return; }
   if(LU.loading && !LU.data && !LU.pub){ box.innerHTML = `<h2>${title}</h2><p class="muted">불러오는 중…</p>`; return; }
   const tog = writer ? `<div class="luSeg"><button data-v="0" class="${LU.edit ? '' : 'on'}">보기</button><button data-v="1" class="${LU.edit ? 'on' : ''}">✏️ 편집</button></div>` : '';
   const status = LU.pub ? `<span class="luSt ok">공개됨 · ${agoText(LU.pubAt)}</span>` : `<span class="luSt">아직 공개 전</span>`;
   const head = `<div class="luHead"><h2>${title}</h2>${writer ? status : ''}${tog}</div>`;
-  const tabs = `<div class="luTabs2"><button data-lt="line" class="${LU.tab !== 'tac' ? 'on' : ''}">🧩 라인업</button><button data-lt="tac" class="${LU.tab === 'tac' ? 'on' : ''}">🧠 전술</button></div>`;
+  const tabs = `<div class="luTabs2"><button data-lt="line" class="${LU.tab !== 'tac' ? 'on' : ''}">라인업</button><button data-lt="tac" class="${LU.tab === 'tac' ? 'on' : ''}">전술</button></div>`;
   if(LU.tab === 'tac'){ box.innerHTML = head + tabs + (LU.edit ? luTacEditHtml() : luTacViewHtml()); luBindTac(); }
   else if(!LU.edit){ box.innerHTML = head + tabs + luViewHtml(); luBindView(); }
   else { box.innerHTML = head + tabs + luEditHtml(); luBindEdit(); }
@@ -5284,7 +5284,7 @@ function luTacEditHtml(){
   const d = LU.data, u = luTacUnit(d), T = ltOf(d, u.form), roles = (LU_F[u.form] || LU_F['4-4-2']).map(f=>f[0]), s = LU.tsc || 'xc', sel = LU.tsel;
   let side;
   if(sel?.t !== 'us'){
-    side = `<div class="luBench"><b>🧠 전술 정하기</b><div class="luHow" style="margin-top:6px;line-height:1.6">
+    side = `<div class="luBench"><b>전술 정하기</b><div class="luHow" style="margin-top:6px;line-height:1.6">
       ① 위에서 <b>장면</b>을 고르고<br>② <b>✋ 위치</b>: 우리·상대 선수와 공을 끌어서 옮겨요<br>③ <b>➰ 화살표</b>: 종류 → 출발 선수 → 도착 지점<br>
       ④ <b>🟨 구역</b>: 선수를 고르고 → 책임 칸을 눌러요 (가로 5레인: 측면 · <b style="color:#b8860b">하프스페이스</b> · 중앙)<br>⑤ 선수를 누르면 이 장면의 <b>역할</b>과 지시를 정해요<br>⑥ 아래 <b>전환</b>에서 두 장면을 골라 움직임을 확인해요</div>
       <button class="ghost small" id="ltReset" style="margin-top:10px;color:var(--danger)">${u.form} 기본 전술로 되돌리기</button></div>${LT_LEGEND}`;
