@@ -148,8 +148,11 @@
   .luPitch.self .luDot{width:40px;height:40px}
   .luPitch.self .luSlot.filled .luDot{font-size:15px}
   .luSubs{margin-top:10px;display:flex;flex-direction:column;gap:6px}
-  .luSubRow{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
-  .luSub{background:none;border:2px dashed var(--line);color:var(--muted);border-radius:10px;padding:4px 10px;font-size:13px;font-weight:700}
+  .luSubRow{display:flex;gap:4px;flex-wrap:nowrap;align-items:center;overflow-x:auto;scrollbar-width:thin;padding:2px 2px 4px}   /* 팀마다 한 줄 (넘치면 옆으로 밀기) */
+  .luSubRow .luTL{flex:none}
+  .luSub{background:none;border:2px dashed var(--line);color:var(--muted);border-radius:8px;padding:3px 7px;font-size:12px;font-weight:700;white-space:nowrap;flex:0 1 auto;min-width:48px;overflow:hidden;text-overflow:ellipsis}
+  .luSub small{font-size:10.5px;opacity:.85;margin-right:3px}
+  .luSub[data-add]{flex:none;min-width:0}
   .luSub.filled{border-style:solid;color:#fff}.luSub.filled.A{background:var(--luA);border-color:var(--luA)}.luSub.filled.B{background:var(--luB);border-color:var(--luB)}
   .luSub.sel,.luSub.me{box-shadow:0 0 0 3px var(--luGold)}
   .luSub:disabled{opacity:1;cursor:default}
@@ -3447,7 +3450,7 @@ startApp();
 
 /* ===================== 선수 로그인 (비밀번호 4자리) · 참석 투표 ===================== */
 const PL_TOKEN_KEY = 'jfc-player-token';
-const APP_VERSION = '2026.12.11-3';   // 화면이 최신인지 확인용 (내 이름 → 메뉴 맨 아래)
+const APP_VERSION = '2026.12.11-4';   // 화면이 최신인지 확인용 (내 이름 → 메뉴 맨 아래)
 let plToken = store.get(PL_TOKEN_KEY), mePid = null;
 let bonds = [], bondsMissing = false;
 let vChanges = [], lateMissing = false;   // 이번 경기 '마감 후 변경' 내역   // 이번 경기 '같은 팀 묶기' [{a, b}]
@@ -4750,7 +4753,7 @@ let LU = {date: null, data: null, pub: null, pubAt: null, savedAt: null, by: nul
 const luKey = () => 'jfc-lineup-' + LU.date;
 const luP = id => players.find(p=>p.id === id);
 const luName = id => luP(id)?.name || '?';
-const luNo = id => { const p = luP(id); return p?.number != null ? noLabel(p.number) : (p?.name || '?').slice(0, 1); };
+const luNo = id => { const p = luP(id); return p?.number != null ? noLabel(p.number) : p?.isGuest ? '' : (p?.name || '?').slice(0, 1); };   // 게스트는 번호 칸 비움
 
 async function loadLineup(){
   const card = $('luCard'); if(!card) return;
@@ -4820,7 +4823,7 @@ function luSubsHtml(d, editable){
   return `<div class="luSubs">${['A', 'B'].map(k=>`<div class="luSubRow"><span class="luTL ${k}">${k}팀 교체</span>${d.self[k].subs.map((id, i)=>{
       if(!editable && id == null) return '';
       const s2 = editable && LU.sel?.kind === 'slot' && LU.sel.key === k && LU.sel.where === 'subs' && LU.sel.idx === i;
-      return `<button class="luSub ${k}${id != null ? ' filled' : ''}${s2 ? ' sel' : ''}${id === mePid && id != null ? ' me' : ''}" data-k="${k}" data-i="${i}" ${editable ? '' : 'disabled'}>${id != null ? luNo(id) + ' ' + esc(luName(id)) : '+ 교체'}</button>`; }).join('')}${editable ? `<button class="luSub" data-add="${k}">＋</button>` : (d.self[k].subs.some(x=>x != null) ? '' : '<span class="muted" style="font-size:13px">없음</span>')}</div>`).join('')}</div>`;
+      return `<button class="luSub ${k}${id != null ? ' filled' : ''}${s2 ? ' sel' : ''}${id === mePid && id != null ? ' me' : ''}" data-k="${k}" data-i="${i}" ${editable ? '' : 'disabled'}>${id != null ? (luNo(id) ? `<small>${luNo(id)}</small>` : '') + esc(luName(id)) : '+ 교체'}</button>`; }).join('')}${editable ? `<button class="luSub" data-add="${k}">＋</button>` : (d.self[k].subs.some(x=>x != null) ? '' : '<span class="muted" style="font-size:13px">없음</span>')}</div>`).join('')}</div>`;
 }
 
 function renderLineup(){
