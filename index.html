@@ -252,6 +252,15 @@
   .rotNoGk{font-size:10.5px;border:1px solid var(--line);background:var(--card);border-radius:6px;padding:0 5px;margin-left:4px;color:var(--muted);cursor:pointer}
   .rotNoGk.on{background:#ffe3e3;border-color:#f3b0b0;color:#b42318}
   .rotGst{font-size:10.5px;background:#eef0f2;color:#7a857f;border-radius:5px;padding:0 4px;margin-left:4px}
+  @media (max-width:560px){   /* 휴대폰: 표가 한 화면에 들어가게 */
+    .rotT{border-spacing:1.5px;font-size:11px}
+    .rotT td.nm{font-size:11px;letter-spacing:-.3px;padding-right:2px;max-width:64px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .rotT td.nm small{display:none} .rotT .rotGst{display:none}
+    .rotT td.c{min-width:0;width:27px;height:26px;font-size:10px;border-radius:5px;padding:0}
+    .rotT th{font-size:9px;letter-spacing:-.4px} .rotT .rotMin{display:none} .rotT th.qh{font-size:11px}
+    .rotT .gap{width:1px}
+    .rotT td.sum{font-size:10.5px;padding-left:2px} .rotT td.sum span{display:none}
+  }
   .rotEmpty{background:var(--head);border-radius:12px;padding:22px;text-align:center}
   .luTabs2 button{background:none;color:var(--muted);padding:8px 14px;font-weight:800;font-size:15px;border-radius:0;border-bottom:3px solid transparent;margin-bottom:-2px}
   .luTabs2 button.on{color:var(--accent);border-bottom-color:var(--accent)}
@@ -3532,7 +3541,7 @@ startApp();
 
 /* ===================== 선수 로그인 (비밀번호 4자리) · 참석 투표 ===================== */
 const PL_TOKEN_KEY = 'jfc-player-token';
-const APP_VERSION = '2026.12.12-5';   // 화면이 최신인지 확인용 (내 이름 → 메뉴 맨 아래)
+const APP_VERSION = '2026.12.12-6';   // 화면이 최신인지 확인용 (내 이름 → 메뉴 맨 아래)
 let plToken = store.get(PL_TOKEN_KEY), mePid = null;
 let bonds = [], bondsMissing = false;
 let vChanges = [], lateMissing = false;   // 이번 경기 '마감 후 변경' 내역   // 이번 경기 '같은 팀 묶기' [{a, b}]
@@ -5007,7 +5016,7 @@ function slotHtml(R, i){
 function tableHtml(R, edit){
   const sl = R.slots, Q = R.Q, split = q => sl.some(x=>x.q === q && x.h != null);
   const head = Array.from({length:Q}, (_,q)=>`<th ${split(q) ? 'colspan="2"' : ''} class="qh">${q+1}Q</th>${q<Q-1?'<th class="gap"></th>':''}`).join('');
-  const sub = sl.some(x=>x.h != null) ? `<tr><th></th>${Array.from({length:Q}, (_,q)=>(split(q) ? '<th>0~10분</th><th>10~20분</th>' : '<th></th>') + (q<Q-1?'<th class="gap"></th>':'')).join('')}<th></th></tr>` : '';
+  const sub = sl.some(x=>x.h != null) ? `<tr><th></th>${Array.from({length:Q}, (_,q)=>(split(q) ? '<th>0~10<span class="rotMin">분</span></th><th>10~20<span class="rotMin">분</span></th>' : '<th></th>') + (q<Q-1?'<th class="gap"></th>':'')).join('')}<th></th></tr>` : '';
   return ['A','B'].map(k=>{ const P = R.plan[k], ids = Object.keys(P[0]).map(Number).sort(byNo);
     return `<div class="luGrp" style="margin-top:10px"><span class="luGrpT ${k}">${k}팀</span><span class="muted">${ids.length}명</span></div>
     <div class="rotWrap"><table class="rotT${edit ? ' ed' : ''}"><thead><tr><th></th>${head}<th>뛰는 시간</th></tr>${sub}</thead><tbody>
@@ -5039,13 +5048,13 @@ window.rotHtml = function(){
     if(!R) return bar + `<div class="rotEmpty"><b>아직 로테이션이 없어요</b><p class="muted" style="margin:6px 0 0">팀 명단(A ${teamIds('A').length}명 · B ${teamIds('B').length}명) 기준으로 쉬는 시간을 고르게 나눠 줘요. 짠 다음 아래 📢 공개를 누르면 선수들도 볼 수 있어요.</p></div>` + luSaveBar(d);
     return bar + (changed && !stale ? `<p class="muted" style="margin:0 0 8px;font-size:13px;font-weight:700">설정을 바꿨어요. '다시 짜기'를 누르면 적용돼요.</p>` : '') + (stale ? `<p class="warn" style="margin:0 0 8px;font-size:13px;font-weight:700">⚠️ 짠 뒤에 팀 명단이 바뀌었어요. '다시 짜기'를 눌러 주세요.</p>` : '')
       + `<p class="muted" style="font-size:12.5px;margin:0 0 4px">${R.Q}쿼터 · ${{q:'쿼터마다', last2:'마지막 2쿼터만 10분', all:'전부 10분'}[R.mode]} 교체 · 게스트 ${R.gLess === false ? '똑같이' : '덜 뛰게'} · 칸 두 개를 차례로 누르면 같은 시간대 안에서 서로 바뀌어요 (필드 ↔ 휴식)</p>`
-      + tableHtml(R, true) + `<div class="rotLbl" style="font-size:14px;margin:16px 0 6px;color:var(--text)">시간대별로 보기 <span class="muted" style="font-weight:600">(공개하면 선수들도 이렇게 봐요)</span></div>`
-      + `<div class="rotTabs">${R.slots.map((_,i)=>`<button data-rs="${i}" class="${i===ROT.slot?'on':''}">${slotName(R.slots, i)}</button>`).join('')}</div>` + slotHtml(R, ROT.slot) + luSaveBar(d);
+      + tableHtml(R, true) + luSaveBar(d);
+
   }
   if(!R) return `<div class="rotEmpty"><b>아직 공개된 로테이션이 없어요</b><p class="muted" style="margin:6px 0 0">운영진이 공개하면 여기서 내가 쉬는 시간을 볼 수 있어요.</p></div>`;
   const mk = ['A','B'].find(k=>R.plan[k][0][mePid] !== undefined);
-  return `<div class="rotTabs">${R.slots.map((_,i)=>{ const v = mk ? R.plan[mk][i][mePid] : null; return `<button data-rs="${i}" class="${i===ROT.slot?'on':''}">${slotName(R.slots, i)}${v && v !== 'F' ? ` · ${sym[v]}` : ''}</button>`; }).join('')}</div>`
-    + slotHtml(R, ROT.slot) + `<details class="rotDet"><summary>전체 표 보기</summary>${tableHtml(R, false)}</details>`;
+  return tableHtml(R, false);
+
 };
 window.rotBind = function(box){
   const d = LU.edit ? LU.data : null;
