@@ -176,7 +176,8 @@
   .luChips.luGrid .luChip{width:100%;min-width:0}
   .luChipNm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}.luChipNm small{font-size:11px;color:var(--muted);margin-right:3px}
   .luOnKey{display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--accent2);border:1px solid var(--accent);margin-right:3px;vertical-align:-1px}
-  .luChip.onF{background:var(--accent2);border-color:var(--accent)}   /* 필드에 배치된 선수 */
+  .luChip.onF{background:var(--accent2);border-color:var(--accent)}
+  .luChip.me{box-shadow:0 0 0 2px var(--luGold)}   /* 공개 화면: 내 칸 */   /* 필드에 배치된 선수 */
   .luPos{font-size:10px;font-weight:900;border-radius:5px;padding:1px 5px;color:#fff;background:#2f8a4a}
   .luPos.GK{background:#b8860b}.luPos.DF{background:#3a6ea5}.luPos.FW{background:#c0392b}
   .luCnt{font-size:11px;font-weight:800;border-radius:6px;padding:0 6px;background:var(--head);color:var(--muted)}
@@ -3468,7 +3469,7 @@ startApp();
 
 /* ===================== 선수 로그인 (비밀번호 4자리) · 참석 투표 ===================== */
 const PL_TOKEN_KEY = 'jfc-player-token';
-const APP_VERSION = '2026.12.11-12';   // 화면이 최신인지 확인용 (내 이름 → 메뉴 맨 아래)
+const APP_VERSION = '2026.12.11-13';   // 화면이 최신인지 확인용 (내 이름 → 메뉴 맨 아래)
 let plToken = store.get(PL_TOKEN_KEY), mePid = null;
 let bonds = [], bondsMissing = false;
 let vChanges = [], lateMissing = false;   // 이번 경기 '마감 후 변경' 내역   // 이번 경기 '같은 팀 묶기' [{a, b}]
@@ -4853,10 +4854,25 @@ function luViewSubsHtml(d){
   ['A', 'B'].forEach(k=>{ const subs = d.self[k].subs.filter(x=>x != null);
     const wait = (d.self[k].team || []).filter(id=>!placed('A').has(id) && !placed('B').has(id) && luP(id))
       .sort((a, b)=>(luP(a).number ?? 999) - (luP(b).number ?? 999) || luName(a).localeCompare(luName(b), 'ko'));
-    if(subs.length || !wait.length) rows.push([k, `${k}팀 교체`, subs]);
-    if(wait.length) rows.push([k, subs.length || d.self[k].xi.some(x=>x != null) ? `${k}팀 대기` : `${k}팀 명단`, wait]); });
+    rows.push([k, `${k}팀 교체`, subs]);
+    /* 대기 명단은 오른쪽 '팀 명단'에 보임 */ void wait; });
   const cols = Math.max(4, ...rows.map(r=>Math.ceil(r[2].length / 2)));
   return `<div class="luSubs">${rows.map(([k, label, ids])=>`<div class="luSubRow"><span class="luTL ${k}">${label}</span><div class="luSubList" style="--cols:${cols}">${ids.map(id=>`<button class="luSub ${k} filled${id === mePid ? ' me' : ''}" disabled>${luNo(id) ? `<small>${luNo(id)}</small>` : ''}${esc(luName(id))}</button>`).join('') || '<span class="muted" style="font-size:13px">없음</span>'}</div></div>`).join('')}</div>`;
+}
+
+// 공개 화면 오른쪽: 팀별 명단 (편집 화면과 같은 모양 · 보기 전용)
+function luViewRosterHtml(d){
+  const placedIn = id => ['A', 'B'].find(k=>d.self[k].xi.includes(id) || d.self[k].subs.includes(id));
+  const ids = [...new Set(['A', 'B'].flatMap(k=>[...(d.self[k].team || []), ...d.self[k].xi, ...d.self[k].subs]).filter(x=>x != null && luP(x)))];
+  const teamOf = id => placedIn(id) || ['A', 'B'].find(k=>(d.self[k].team || []).includes(id));
+  const byNo = (a, b)=>(luP(a).number ?? 999) - (luP(b).number ?? 999) || luName(a).localeCompare(luName(b), 'ko');
+  const sec = k => { const arr = ids.filter(id=>teamOf(id) === k).sort((a, b)=>(d.self[k].xi.includes(b) - d.self[k].xi.includes(a)) || byNo(a, b)); if(!arr.length) return '';
+    const onF = arr.filter(id=>d.self[k].xi.includes(id)).length;
+    return `<div class="luGrp"><span class="luGrpT ${k}">${k}팀</span><span class="muted">${arr.length}명${onF ? ` · <span class="luOnKey"></span>필드 ${onF}` : ''}</span></div>
+      <div class="luChips luGrid">${arr.map(id=>{ const p = luP(id), f = d.self[k].xi.includes(id);
+        return `<span class="luChip${f ? ' onF' : ''}${id === mePid ? ' me' : ''}"><span class="luPos ${luTagCls(p)}">${luTag(p)}</span><span class="luChipNm">${p.number != null ? `<small>${noLabel(p.number)}</small>` : ''}${esc(p.name)}</span></span>`; }).join('')}</div>`; };
+  const body = sec('A') + sec('B');
+  return body ? `<div class="luBench"><b>👥 팀 명단</b>${body}</div>` : '';
 }
 
 function renderLineup(){
@@ -4885,7 +4901,7 @@ function luViewHtml(){
   if(!d) return `<p class="muted">라인업이 공개되면 여기에 경기장 모양 그대로 보여요.</p>`;
   if(d.mode === 'self'){
     const meT = mePid && ['A', 'B'].find(k=>d.self[k].xi.includes(mePid) || d.self[k].subs.includes(mePid)) || ['A', 'B'].find(k=>(d.self[k].team || []).includes(mePid));
-    return `<p class="luMeta">🆚 자체전 ${LU_N(d.self.A.form)} : ${LU_N(d.self.A.form)} · A팀 ${d.self.A.form} vs B팀 ${d.self.B.form}${meT ? ` · <b>나는 ${meT}팀</b>` : ''}</p>${luPitchHtml(d, 0, false)}${luSubsHtml(d, false)}`;
+    return `<p class="luMeta">🆚 자체전 ${LU_N(d.self.A.form)} : ${LU_N(d.self.A.form)} · A팀 ${d.self.A.form} vs B팀 ${d.self.B.form}${meT ? ` · <b>나는 ${meT}팀</b>` : ''}</p><div class="luEdit"><div class="luMain">${luPitchHtml(d, 0, false)}${d.self.A.subs.concat(d.self.B.subs).some(x=>x != null) ? luSubsHtml(d, false) : ''}</div><div class="luSide">${luViewRosterHtml(d)}</div></div>`;
   }
   const gs = d.match.games, cur = Math.min(LU.vcur, gs.length - 1);
   const mine = mePid ? gs.map((g, i)=>g.xi.includes(mePid) ? i + 1 : null).filter(Boolean) : [];
