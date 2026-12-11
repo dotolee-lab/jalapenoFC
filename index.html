@@ -488,7 +488,9 @@
   .tabs button{background:none;color:var(--muted);border-radius:0;padding:10px 14px;font-weight:600;border-bottom:3px solid transparent;white-space:nowrap}
   .tabs button.on{color:var(--text);border-bottom-color:var(--accent)}
   section[data-pane]{display:none}
-  body.tab-admin section[data-pane="admin"], body.tab-stats section[data-pane="stats"], body.tab-history section[data-pane="history"], body.tab-roster section[data-pane="roster"], body.tab-rules section[data-pane="rules"]{display:block}
+  body.tab-admin section[data-pane="admin"], body.tab-stats section[data-pane="stats"], body.tab-history section[data-pane="history"], body.tab-roster section[data-pane="roster"], body.tab-rules section[data-pane="rules"], body.tab-lineup section[data-pane="lineup"]{display:block}
+  body:not(.soccer) .tabs .soccerTab{display:none !important}
+  body.soccer .homeSub [data-sub="teams"]{display:none}   /* 축구는 팀 구성이 라인업 탭에 */
   body.shared .tabs{display:none}
   /* 경기 기록 탭 */
   .histHead{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:14px}
@@ -670,11 +672,11 @@
     nav.tabs .short{display:inline}
     .toTop{bottom:calc(80px + env(safe-area-inset-bottom))}
     /* 홈 탭에서만 MOM·일정·장비·팀 구성 */
-    body:not(.tab-home) #mvpBanner, body:not(.tab-home) .side, body:not(.tab-home) #publishedCard, body:not(.tab-home) #luCard{display:none !important}
+    body:not(.tab-home) #mvpBanner, body:not(.tab-home) .side, body:not(.tab-home) #publishedCard, body:not(.tab-home):not(.tab-lineup) #luCard{display:none !important}
     body.tab-home .homeSub{display:flex;gap:4px;background:var(--head);border:1px solid var(--line);border-radius:12px;padding:4px;margin-bottom:14px}
     .homeSub button{flex:1;background:none;color:var(--muted);font-weight:700;font-size:14px;padding:9px 4px;border-radius:9px}
     .homeSub button.on{background:var(--accent);color:#fff}
-    body.tab-home:not(.sub-sched) #scheduleCard, body.tab-home:not(.sub-sched) #voteCard, body.tab-home:not(.sub-sched) #noticeCard, body.tab-home:not(.sub-gear) #gearCard, body.tab-home:not(.sub-teams) #publishedCard, body.tab-home:not(.sub-teams) #luCard{display:none !important}
+    body.tab-home:not(.sub-sched) #scheduleCard, body.tab-home:not(.sub-sched) #voteCard, body.tab-home:not(.sub-sched) #noticeCard, body.tab-home:not(.sub-gear) #gearCard, body.tab-home:not(.sub-teams) #publishedCard, body.tab-home #luCard{display:none !important}
     body.shared nav.tabs, body.shared .homeSub{display:none !important}
     body.shared{padding-bottom:0}
   }
@@ -1210,7 +1212,7 @@
 
   </aside>
   <div class="mainCol">
-  <section class="card app" id="luCard" style="display:none"><div id="luBox"></div></section>
+  <section class="card app" id="luCard" data-pane="lineup" style="display:none"><div id="luBox"></div></section>
   <section class="card app" id="publishedCard">
     <h2>최근 공개된 팀 구성</h2>
     <div id="published"><p class="muted">팀 구성은 경기 시작 1시간 전에 공개돼요.</p></div>
@@ -1219,6 +1221,7 @@
   <nav class="tabs app">
     <button data-tab="home" class="homeTab"><i>🏠</i><span>홈</span></button>
     <button data-tab="roster" class="on"><i>👥</i><span class="full">선수 명단</span><span class="short">명단</span></button>
+    <button data-tab="lineup" class="soccerTab"><i>📋</i><span>라인업</span></button>
     <button data-tab="stats"><i>📊</i><span class="full">개인 기록</span><span class="short">기록</span></button>
     <button data-tab="history"><i>⚽</i><span class="full">경기 기록</span><span class="short">경기</span></button>
     <button data-tab="rules" class="rulesTab"><i>📜</i><span>회칙</span></button>
@@ -2681,9 +2684,10 @@ function keepTabsInView(){
   if(!isWide()){ if(window.scrollY > 0) window.scrollTo(0, 0); return; }   // 휴대폰: 탭이 아래 고정이라 맨 위로
   if(nav && nav.getBoundingClientRect().top < 0) nav.scrollIntoView({block:'start'});
 }
-const TABS = ['home','roster','stats','history','rules','admin'];
+const TABS = ['home','roster','lineup','stats','history','rules','admin'];
 const isWide = () => window.matchMedia('(min-width:1024px)').matches;
 function setTab(t){
+  if(t === 'lineup' && SPORT !== 'soccer') t = 'roster';
   if(!TABS.includes(t) || (t === 'admin' && !isAdmin())) t = isWide() ? 'roster' : 'home';
   if(t === 'home' && isWide()) t = 'roster';               // PC는 홈 탭 없이 오른쪽 칸에 항상 보임
   if(t === 'rules' && !isWide()){ t = 'home'; setHomeSub('rules'); }   // 휴대폰은 홈 안의 '회칙' 칸
@@ -3377,6 +3381,8 @@ $('cfShowToggle').onchange = async e=>{
 function applySport(){
   document.querySelectorAll('.sportToggle button').forEach(b=>b.classList.toggle('on', b.dataset.sport === SPORT));
   document.body.classList.toggle('soccer', SPORT === 'soccer');
+  if(SPORT !== 'soccer' && document.body.classList.contains('tab-lineup')) setTab(isWide() ? 'roster' : 'home');
+  if(SPORT === 'soccer' && document.body.classList.contains('sub-teams') && typeof setHomeSub === 'function') setHomeSub('sched');
   $('evSport').value = $('evKind').value === '경기' ? SPORT : 'both';
   setupTeamSize();
 }
@@ -3462,7 +3468,7 @@ startApp();
 
 /* ===================== 선수 로그인 (비밀번호 4자리) · 참석 투표 ===================== */
 const PL_TOKEN_KEY = 'jfc-player-token';
-const APP_VERSION = '2026.12.11-11';   // 화면이 최신인지 확인용 (내 이름 → 메뉴 맨 아래)
+const APP_VERSION = '2026.12.11-12';   // 화면이 최신인지 확인용 (내 이름 → 메뉴 맨 아래)
 let plToken = store.get(PL_TOKEN_KEY), mePid = null;
 let bonds = [], bondsMissing = false;
 let vChanges = [], lateMissing = false;   // 이번 경기 '마감 후 변경' 내역   // 이번 경기 '같은 팀 묶기' [{a, b}]
