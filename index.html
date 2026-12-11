@@ -3447,7 +3447,7 @@ startApp();
 
 /* ===================== 선수 로그인 (비밀번호 4자리) · 참석 투표 ===================== */
 const PL_TOKEN_KEY = 'jfc-player-token';
-const APP_VERSION = '2026.12.11-2';   // 화면이 최신인지 확인용 (내 이름 → 메뉴 맨 아래)
+const APP_VERSION = '2026.12.11-3';   // 화면이 최신인지 확인용 (내 이름 → 메뉴 맨 아래)
 let plToken = store.get(PL_TOKEN_KEY), mePid = null;
 let bonds = [], bondsMissing = false;
 let vChanges = [], lateMissing = false;   // 이번 경기 '마감 후 변경' 내역   // 이번 경기 '같은 팀 묶기' [{a, b}]
@@ -4896,14 +4896,29 @@ function luFill(key){
     const p = free.find(p=>luFits(p, g)) || free.find(p=>g !== 'GK' && !p.gk); if(p) u.xi[i] = p.id; });
   luTouch();
 }
+// 팀 나누기로 공개한 축구 팀 구성 → 자체전 A·B팀 '교체' 칸에 넣기 (필드 배치는 직접)
+function luPubTeams(){
+  if(!publishedRow || SPORT !== 'soccer') return null;
+  const t = unpack(publishedRow.teams).teams; if(t.length < 2) return null;
+  return t.slice(0, 2).map(team=>team.map(x=>players.find(p=>p.name === String(x[0]))?.id).filter(id=>id != null));
+}
+function luImportTeams(d){
+  const t = luPubTeams(); if(!t) return false;
+  ['A', 'B'].forEach((k, i)=>{ const u = d.self[k]; u.xi = Array(LU_N(u.form)).fill(null); u.subs = t[i].slice(); });
+  d.selfFrom = publishedRow.created_at; return true;
+}
+const luSelfEmpty = d => ['A', 'B'].every(k=>[...d.self[k].xi, ...d.self[k].subs].every(x=>x == null));
 function luEditHtml(){
-  const d = LU.data, self = d.mode === 'self', pool = luPool();
+  const d = LU.data, self = d.mode === 'self';
+  // 새로 공개한 팀 구성이 있고 자체전 판이 비어 있으면 자동으로 교체 칸에 채움
+  if(self && luSelfEmpty(d) && luPubTeams() && d.selfFrom !== publishedRow.created_at && luImportTeams(d)) luTouch();
+  const pool = luPool();
   if(!self) LU.cur = Math.min(LU.cur, d.match.games.length - 1);
   const selfN = LU_N(d.self.A.form);
   const fo = (k)=>{ const cur = luUnit(d, k, LU.cur).form;
     return `<select class="luForm" data-k="${k}">${(self ? [[selfN]] : LU_SIZES).map(([n])=>`<optgroup label="${n}인제">${luFormsOf(n).map(f=>`<option ${f === cur ? 'selected' : ''}>${f}</option>`).join('')}</optgroup>`).join('')}</select>`; };
   const top = self
-    ? `<div class="luRow"><span class="muted" style="font-size:13px;font-weight:700">인원</span><div class="luSeg">${LU_SIZES.map(([n])=>`<button data-size="${n}" class="${n === selfN ? 'on' : ''}">${n} : ${n}</button>`).join('')}</div></div>`
+    ? `<div class="luRow"><span class="muted" style="font-size:13px;font-weight:700">인원</span><div class="luSeg">${LU_SIZES.map(([n])=>`<button data-size="${n}" class="${n === selfN ? 'on' : ''}">${n} : ${n}</button>`).join('')}</div>${luPubTeams() ? '<button class="ghost small" id="luImport">📥 공개한 팀 구성 불러오기</button>' : ''}</div>`
       + ['A', 'B'].map(k=>`<div class="luRow"><span class="luTL ${k}">${k}팀 ${d.self[k].xi.filter(x=>x != null).length}/${LU_N(d.self[k].form)}</span>${fo(k)}<button class="ghost small" data-fill="${k}">채우기</button></div>`).join('')
     : `<div class="luTabs">${d.match.games.map((g, i)=>`<button class="${i === LU.cur ? 'on' : ''}" data-gi="${i}">${i + 1}경기 <small>${g.xi.filter(x=>x != null).length}/${LU_N(g.form)}</small></button>`).join('')}<button class="add" id="luAddG">＋ 경기 추가</button></div>
        <div class="luRow">${fo('G')}${LU.cur ? '<button class="ghost small" id="luCopy">⬅ 이전 경기 그대로</button>' : ''}<button class="ghost small" data-fill="G">적게 뛴 사람 우선 채우기</button><span style="flex:1"></span>${d.match.games.length > 1 ? '<button class="ghost small" id="luDelG" style="color:var(--danger)">경기 삭제</button>' : ''}</div>`;
@@ -4933,6 +4948,10 @@ function luBindEdit(){
   box.querySelectorAll('.luSub[data-i]').forEach(el=>el.onclick = e=>{ e.stopPropagation(); luTap({key: el.dataset.k, where: 'subs', idx: +el.dataset.i}); });
   box.querySelectorAll('[data-add]').forEach(el=>el.onclick = ()=>{ d.self[el.dataset.add].subs.push(null); luTouch(); renderLineup(); });
   box.querySelectorAll('.luForm').forEach(s=>s.onchange = ()=>{ luSetForm(luUnit(d, s.dataset.k, LU.cur), s.value); LU.sel = null; luTouch(); renderLineup(); });
+  if($('luImport')) $('luImport').onclick = ()=>{
+    if(!luSelfEmpty(d) && !confirm('지금 자체전 판을 비우고, 팀 나누기로 공개한 A·B팀을 교체 칸에 넣을까요?')) return;
+    if(luImportTeams(d)){ LU.sel = null; luTouch(); renderLineup(); plToast('A·B팀을 교체 칸에 넣었어요. 필드에 배치해 주세요'); }
+  };
   box.querySelectorAll('[data-size]').forEach(b=>b.onclick = ()=>{               // 자체전 인원 (11:11 / 9:9)
     const n = +b.dataset.size; if(LU_N(d.self.A.form) === n) return;
     const f = LU_SIZES.find(x=>x[0] === n)[1];
