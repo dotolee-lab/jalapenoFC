@@ -152,7 +152,7 @@
   @media (prefers-color-scheme: dark){ .luNote{background:#2b2615;border-color:#6b5a26;color:#e3cf8c} }
   .luSubRow{display:flex;gap:8px;align-items:flex-start}
   .luSubRow .luTL{flex:none;margin-top:3px;width:72px;text-align:center}
-  .luSubList{flex:1;min-width:0;display:grid;grid-template-columns:repeat(var(--cols, 6), 96px);gap:5px}   /* 선수만 2줄 · 칸 크기 통일 (팀 이름 아래로는 안 내려감) */
+  .luSubList{flex:1;min-width:0;max-width:calc(var(--cols, 6) * 101px);display:grid;grid-template-columns:repeat(auto-fill, 96px);gap:5px}   /* 칸 96px 고정 · 넓으면 2줄, 좁으면 카드 안에서 줄바꿈 (A·B 같은 열) */   /* 선수만 2줄 · 칸 크기 통일 (팀 이름 아래로는 안 내려감) */
   .luSubList .luSub{width:96px;text-align:center;overflow:hidden;text-overflow:ellipsis;padding:3px 4px}
   @media (max-width:760px){ .luSubList{display:flex;flex-wrap:wrap} }
   .luSub{background:none;border:2px dashed var(--line);color:var(--muted);border-radius:8px;padding:3px 8px;font-size:12.5px;font-weight:700;white-space:nowrap}
@@ -3462,7 +3462,7 @@ startApp();
 
 /* ===================== 선수 로그인 (비밀번호 4자리) · 참석 투표 ===================== */
 const PL_TOKEN_KEY = 'jfc-player-token';
-const APP_VERSION = '2026.12.11-8';   // 화면이 최신인지 확인용 (내 이름 → 메뉴 맨 아래)
+const APP_VERSION = '2026.12.11-9';   // 화면이 최신인지 확인용 (내 이름 → 메뉴 맨 아래)
 let plToken = store.get(PL_TOKEN_KEY), mePid = null;
 let bonds = [], bondsMissing = false;
 let vChanges = [], lateMissing = false;   // 이번 경기 '마감 후 변경' 내역   // 이번 경기 '같은 팀 묶기' [{a, b}]
