@@ -170,6 +170,13 @@
   .luChip.fit{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
   .luChip.sel{background:var(--luGold);border-color:var(--luGold);color:#3b2a00}
   .luChip.assigned{opacity:.5}
+  .luGrp{display:flex;align-items:center;gap:8px;margin:12px 0 2px;font-size:12px}
+  .luGrpT{font-size:12px;font-weight:900;color:#fff;border-radius:6px;padding:2px 9px}.luGrpT.A{background:var(--luA)}.luGrpT.B{background:var(--luB)}.luGrpT.N{background:var(--muted)}
+  .luChips.luGrid{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+  .luChips.luGrid .luChip{width:100%;min-width:0}
+  .luChipNm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}.luChipNm small{font-size:11px;color:var(--muted);margin-right:3px}
+  .luOnKey{display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--accent2);border:1px solid var(--accent);margin-right:3px;vertical-align:-1px}
+  .luChip.onF{background:var(--accent2);border-color:var(--accent)}   /* 필드에 배치된 선수 */
   .luPos{font-size:10px;font-weight:900;border-radius:5px;padding:1px 5px;color:#fff;background:#2f8a4a}
   .luPos.GK{background:#b8860b}.luPos.DF{background:#3a6ea5}.luPos.FW{background:#c0392b}
   .luCnt{font-size:11px;font-weight:800;border-radius:6px;padding:0 6px;background:var(--head);color:var(--muted)}
@@ -3455,7 +3462,7 @@ startApp();
 
 /* ===================== 선수 로그인 (비밀번호 4자리) · 참석 투표 ===================== */
 const PL_TOKEN_KEY = 'jfc-player-token';
-const APP_VERSION = '2026.12.11-7';   // 화면이 최신인지 확인용 (내 이름 → 메뉴 맨 아래)
+const APP_VERSION = '2026.12.11-8';   // 화면이 최신인지 확인용 (내 이름 → 메뉴 맨 아래)
 let plToken = store.get(PL_TOKEN_KEY), mePid = null;
 let bonds = [], bondsMissing = false;
 let vChanges = [], lateMissing = false;   // 이번 경기 '마감 후 변경' 내역   // 이번 경기 '같은 팀 묶기' [{a, b}]
@@ -4938,7 +4945,7 @@ function luEditHtml(){
   const rest = pool.filter(p=>!luTeamOf(d, p.id));
   const list = (self ? pool : rest).filter(p=>LU.filter === '전체' || (LU.filter === 'GK' ? p.gk : p.pos.includes(LU_KO[LU.filter])))
     .sort((a, b)=>self ? (!!luTeamOf(d, a.id)) - (!!luTeamOf(d, b.id)) : luApps(d, a.id) - luApps(d, b.id));
-  const benchTitle = self ? `👥 아직 팀 없는 사람 · ${rest.length}명 / ${pool.length}명` : `🪑 이번 경기 쉬는 사람 · ${rest.length}명`;
+  const benchTitle = self ? `👥 선수 ${pool.length}명 · 팀 없음 ${rest.length}명` : `🪑 이번 경기 쉬는 사람 · ${rest.length}명`;
   const save = luSaveBar(d);
   return `<div class="luMode"><button data-m="match" class="${self ? '' : 'on'}">⚔️ 매치<small>상대팀 · 경기별 로테이션</small></button><button data-m="self" class="${self ? 'on' : ''}">🆚 자체전<small>우리끼리 A ${selfN} : B ${selfN}</small></button></div>
     <div class="luEdit">
@@ -4946,7 +4953,16 @@ function luEditHtml(){
       <div class="luSide">
         <div class="luBench"><b>${benchTitle}</b>
           <div class="luFilters">${['전체', 'GK', 'DF', 'MF', 'FW'].map(f=>`<button class="${LU.filter === f ? 'on' : ''}" data-f="${f}">${f}</button>`).join('')}</div>
-          <div class="luChips">${list.map(p=>{ const t = luTeamOf(d, p.id); return `<button class="luChip${LU.sel?.kind === 'player' && LU.sel.id === p.id ? ' sel' : ''}${t && self ? ' assigned' : ''}" data-id="${p.id}"><span class="luPos ${luTagCls(p)}">${luTag(p)}</span>${p.number != null ? noLabel(p.number) + ' ' : ''}${esc(p.name)}${self ? (t ? `<span class="luTB ${t}">${t}</span>` : '') : `<span class="luCnt">${luApps(d, p.id)}경기</span>`}</button>`; }).join('') || `<p class="muted" style="margin:4px 0">${pool.length ? '모두 들어갔어요' : '참석 투표한 사람이 없어요'}</p>`}</div>
+          ${(()=>{ const chip = (p, grp)=>{ const t = luTeamOf(d, p.id), onF = self && t && d.self[t].xi.includes(p.id);
+              return `<button class="luChip${LU.sel?.kind === 'player' && LU.sel.id === p.id ? ' sel' : ''}${t && self && !grp ? ' assigned' : ''}${onF ? ' onF' : ''}" data-id="${p.id}"${onF ? ' title="필드에 배치됨"' : ''}><span class="luPos ${luTagCls(p)}">${luTag(p)}</span><span class="luChipNm">${p.number != null ? `<small>${noLabel(p.number)}</small>` : ''}${esc(p.name)}</span>${self ? '' : `<span class="luCnt">${luApps(d, p.id)}경기</span>`}</button>`; };
+            const empty = `<p class="muted" style="margin:4px 0">${pool.length ? '모두 들어갔어요' : '참석 투표한 사람이 없어요'}</p>`;
+            if(!self) return `<div class="luChips">${list.map(p=>chip(p)).join('') || empty}</div>`;
+            // 자체전: 팀별로 나눠서 (필드 → 교체 순)
+            const byNo = (a, b)=>(a.number ?? 999) - (b.number ?? 999) || a.name.localeCompare(b.name, 'ko');
+            const grp = k => list.filter(p=>luTeamOf(d, p.id) === k).sort((a, b)=>(d.self[k].xi.includes(b.id) - d.self[k].xi.includes(a.id)) || byNo(a, b));
+            const none = list.filter(p=>!luTeamOf(d, p.id)).sort(byNo);
+            const sec = (cls, title, arr)=>arr.length ? `<div class="luGrp"><span class="luGrpT ${cls}">${title}</span><span class="muted">${arr.length}명${cls !== 'N' ? ` · <span class="luOnKey"></span>필드 ${arr.filter(p=>d.self[cls].xi.includes(p.id)).length}` : ''}</span></div><div class="luChips luGrid">${arr.map(p=>chip(p, true)).join('')}</div>` : '';
+            return (sec('N', '팀 없음', none) + sec('A', 'A팀', grp('A')) + sec('B', 'B팀', grp('B'))) || empty; })()}
           <label class="luAll"><input type="checkbox" id="luAll" ${LU.all ? 'checked' : ''}> 참석 투표 안 한 사람도 보기</label>
           <p class="luHow">빈자리를 누르면 선수를 고를 수 있어요. 판의 선수를 누르고 다른 자리를 누르면 서로 바뀌고, 목록의 선수를 누르면 교체, 목록 빈 곳을 누르면 빠져요.</p>
         </div>
