@@ -3532,7 +3532,7 @@ startApp();
 
 /* ===================== 선수 로그인 (비밀번호 4자리) · 참석 투표 ===================== */
 const PL_TOKEN_KEY = 'jfc-player-token';
-const APP_VERSION = '2026.12.12-4';   // 화면이 최신인지 확인용 (내 이름 → 메뉴 맨 아래)
+const APP_VERSION = '2026.12.12-5';   // 화면이 최신인지 확인용 (내 이름 → 메뉴 맨 아래)
 let plToken = store.get(PL_TOKEN_KEY), mePid = null;
 let bonds = [], bondsMissing = false;
 let vChanges = [], lateMissing = false;   // 이번 경기 '마감 후 변경' 내역   // 이번 경기 '같은 팀 묶기' [{a, b}]
@@ -4955,7 +4955,7 @@ const teamIds = k => { const d = LU.edit ? LU.data : LU.pub; return [...new Set(
 function slotsOf(Q, mode){ const o = []; for(let q=0; q<Q; q++){ const sp = mode === 'all' || (mode === 'last2' && q >= Q - 2);
   if(sp){ o.push({q, h:0, min:10}); o.push({q, h:1, min:10}); } else o.push({q, h:null, min:20}); } return o; }
 const slotName = (sl, i) => { const x = sl[i]; return x.h == null ? `${x.q+1}Q` : `${x.q+1}Q ${x.h ? '10~20분' : '0~10분'}`; };
-const slotFull = (sl, i) => { const x = sl[i]; return x.h == null ? `${x.q+1}Q 0~20분` : slotName(sl, i); };
+const slotFull = (sl, i) => slotName(sl, i);   // 통쿼터는 '2Q', 나눈 쿼터만 '4Q 0~10분'
 
 function restPlan(ids, gLoad, sl){
   const off = ids.length - (ON - 1), offMin = Object.fromEntries(ids.map(x=>[x, 0])), rest = sl.map(()=>[]);
@@ -5007,7 +5007,7 @@ function slotHtml(R, i){
 function tableHtml(R, edit){
   const sl = R.slots, Q = R.Q, split = q => sl.some(x=>x.q === q && x.h != null);
   const head = Array.from({length:Q}, (_,q)=>`<th ${split(q) ? 'colspan="2"' : ''} class="qh">${q+1}Q</th>${q<Q-1?'<th class="gap"></th>':''}`).join('');
-  const sub = sl.some(x=>x.h != null) ? `<tr><th></th>${Array.from({length:Q}, (_,q)=>(split(q) ? '<th>0′</th><th>10′</th>' : '<th>20분</th>') + (q<Q-1?'<th class="gap"></th>':'')).join('')}<th></th></tr>` : '';
+  const sub = sl.some(x=>x.h != null) ? `<tr><th></th>${Array.from({length:Q}, (_,q)=>(split(q) ? '<th>0~10분</th><th>10~20분</th>' : '<th></th>') + (q<Q-1?'<th class="gap"></th>':'')).join('')}<th></th></tr>` : '';
   return ['A','B'].map(k=>{ const P = R.plan[k], ids = Object.keys(P[0]).map(Number).sort(byNo);
     return `<div class="luGrp" style="margin-top:10px"><span class="luGrpT ${k}">${k}팀</span><span class="muted">${ids.length}명</span></div>
     <div class="rotWrap"><table class="rotT${edit ? ' ed' : ''}"><thead><tr><th></th>${head}<th>뛰는 시간</th></tr>${sub}</thead><tbody>
@@ -5044,7 +5044,7 @@ window.rotHtml = function(){
   }
   if(!R) return `<div class="rotEmpty"><b>아직 공개된 로테이션이 없어요</b><p class="muted" style="margin:6px 0 0">운영진이 공개하면 여기서 내가 쉬는 시간을 볼 수 있어요.</p></div>`;
   const mk = ['A','B'].find(k=>R.plan[k][0][mePid] !== undefined);
-  return meHtml(R) + `<div class="rotTabs">${R.slots.map((_,i)=>{ const v = mk ? R.plan[mk][i][mePid] : null; return `<button data-rs="${i}" class="${i===ROT.slot?'on':''}">${slotName(R.slots, i)}${v && v !== 'F' ? ` · ${sym[v]}` : ''}</button>`; }).join('')}</div>`
+  return `<div class="rotTabs">${R.slots.map((_,i)=>{ const v = mk ? R.plan[mk][i][mePid] : null; return `<button data-rs="${i}" class="${i===ROT.slot?'on':''}">${slotName(R.slots, i)}${v && v !== 'F' ? ` · ${sym[v]}` : ''}</button>`; }).join('')}</div>`
     + slotHtml(R, ROT.slot) + `<details class="rotDet"><summary>전체 표 보기</summary>${tableHtml(R, false)}</details>`;
 };
 window.rotBind = function(box){
