@@ -261,6 +261,12 @@
     .rotT .gap{width:1px}
     .rotT td.sum{font-size:10.5px;padding-left:2px} .rotT td.sum span{display:none}
   }
+  .rotMy{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px 16px 20px;margin-bottom:8px;text-align:center;box-shadow:0 1px 3px rgba(0,0,0,.04)}
+  .rotMyT{display:flex;align-items:center;justify-content:center;gap:8px;font-size:17px}
+  .rotMyL{font-size:12px;font-weight:800;color:var(--muted);margin:14px 0 8px;letter-spacing:.2px}
+  .rotMyRest{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+  .rotMyChip{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;min-width:84px;padding:9px 10px;border-radius:12px;background:var(--head);border:1px solid var(--line)}
+  .rotMyChip b{font-size:22px;line-height:1.15} .rotMyChip small{font-size:12px;color:var(--muted);font-weight:700;margin-top:2px}
   .rotEmpty{background:var(--head);border-radius:12px;padding:22px;text-align:center}
   .luTabs2 button{background:none;color:var(--muted);padding:8px 14px;font-weight:800;font-size:15px;border-radius:0;border-bottom:3px solid transparent;margin-bottom:-2px}
   .luTabs2 button.on{color:var(--accent);border-bottom-color:var(--accent)}
@@ -3541,7 +3547,7 @@ startApp();
 
 /* ===================== 선수 로그인 (비밀번호 4자리) · 참석 투표 ===================== */
 const PL_TOKEN_KEY = 'jfc-player-token';
-const APP_VERSION = '2026.12.12-6';   // 화면이 최신인지 확인용 (내 이름 → 메뉴 맨 아래)
+const APP_VERSION = '2026.12.12-7';   // 화면이 최신인지 확인용 (내 이름 → 메뉴 맨 아래)
 let plToken = store.get(PL_TOKEN_KEY), mePid = null;
 let bonds = [], bondsMissing = false;
 let vChanges = [], lateMissing = false;   // 이번 경기 '마감 후 변경' 내역   // 이번 경기 '같은 팀 묶기' [{a, b}]
@@ -5053,7 +5059,17 @@ window.rotHtml = function(){
   }
   if(!R) return `<div class="rotEmpty"><b>아직 공개된 로테이션이 없어요</b><p class="muted" style="margin:6px 0 0">운영진이 공개하면 여기서 내가 쉬는 시간을 볼 수 있어요.</p></div>`;
   const mk = ['A','B'].find(k=>R.plan[k][0][mePid] !== undefined);
-  return tableHtml(R, false);
+  // 내 휴식 요약 (로그인한 선수) + 전체 표는 접어 둠
+  let me = '';
+  if(mk){
+    const P = R.plan[mk], sl = R.slots, rest = P.map((q,i)=>q[mePid] !== 'F' ? i : -1).filter(i=>i >= 0);
+    const playMin = fieldMin(P, sl, mePid), restMin = R.Q * 20 - playMin;
+    me = `<div class="rotMy ${mk}"><div class="rotMyT"><span class="luGrpT ${mk}">${mk}팀</span><b>${esc(luName(mePid))}</b></div>
+      <div class="rotMyL">내가 쉬는 시간</div>
+      <div class="rotMyRest">${rest.map(i=>`<span class="rotMyChip"><b>${sl[i].q + 1}Q</b>${sl[i].h == null ? '<small>전체 20분</small>' : `<small>${sl[i].h ? '10~20분' : '0~10분'}</small>`}</span>`).join('') || '<span class="muted">쉬는 시간 없이 다 뛰어요</span>'}</div>
+      </div></div>`;
+  } else me = `<p class="muted" style="margin:0 0 6px;font-size:13px">${mePid ? '이번 자체전 팀 명단에 내 이름이 없어요.' : '로그인하면 내가 쉬는 시간이 여기 크게 나와요.'}</p>`;
+  return me + `<details class="rotDet"${mk ? '' : ' open'}><summary>전체 표 보기</summary>${tableHtml(R, false)}</details>`;
 
 };
 window.rotBind = function(box){
