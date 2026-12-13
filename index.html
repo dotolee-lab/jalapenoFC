@@ -206,9 +206,9 @@
   .luTabs2{display:flex;gap:6px;margin:0 0 12px;border-bottom:2px solid var(--line)}
   /* 참석 투표 탭 (경기 + 회식 등) */
   .vtTabs{display:flex;gap:5px;margin:0 0 14px;background:var(--head, #f0f3f7);padding:4px;border-radius:12px}
-  .vtTabs button{flex:1;min-width:0;border:0;background:none;padding:9px 6px;border-radius:9px;font-weight:800;font-size:13px;letter-spacing:-.2px;color:var(--muted);display:flex;align-items:center;justify-content:center;gap:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .vtTabs button{flex:1;min-width:0;border:0;background:none;padding:8px 6px;border-radius:9px;font-weight:800;font-size:13px;letter-spacing:-.2px;line-height:1.3;color:var(--muted);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;white-space:normal;word-break:keep-all;text-align:center}
   .vtTabs button.on{background:var(--card);color:var(--text);box-shadow:0 1px 3px #0002}
-  .vtDot{flex:none;width:7px;height:7px;border-radius:50%;background:#e5484d}
+  .vtDot{flex:none;width:7px;height:7px;border-radius:50%;background:#e5484d;margin-top:2px}
   .vtDone{flex:none;font-size:11px;color:var(--accent);font-weight:800}
   .evVoteTag{font-size:11px;background:var(--accent2);color:var(--accent);border-radius:6px;padding:1px 6px;margin-left:6px;font-weight:800;white-space:nowrap}
   .evVoteRow{display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:14px;white-space:nowrap}
@@ -1560,7 +1560,7 @@ window.addEventListener('unhandledrejection', e=> showErr('데이터를 처리�
 let SPORT = 'futsal';   // 페이지를 열면 항상 풋살부터 (전환해도 기억하지 않음)
 const SPORT_LABEL = {futsal:'풋살', soccer:'축구'};
 const RESULT_ID = () => SPORT === 'soccer' ? 2 : 1;      // 공개된 팀 구성 번호
-const hasCoffee = () => SPORT !== 'soccer';              // 커피 내기는 풋살에서만
+const hasCoffee = () => true;                            // 커피 내기: 풋살 + 축구 자체전 (기록은 두 종목 합산)
 let sportMissing = false;                                 // setup-sport.sql 실행 전이면 true
 
 const GRADES = {5:'S',4:'A',3:'B',2:'C',1:'D'};
@@ -2151,7 +2151,7 @@ $('migrate').onclick = async ()=>{
 let cancelMissing = false, goalEvMissing = false;   // goalEvMissing: 경기별 골·어시 칸(35번 SQL) 아직 없음
 const cancelledOn = date => days.find(d=>d.played_on === date && d.cancelled) || null;
 let statsAll = [];
-let bothDays = [], bothStats = [];   // 출석·지각·노쇼·구장 예약은 풋살·축구 합쳐서 (같은 날은 1번)
+let bothDays = [], bothStats = [], bothCoffeeAmounts = [], bothCoffeeStats = [];   // 출석·지각·노쇼·구장 예약은 풋살·축구 합쳐서 (같은 날은 1번)
 let days = [], games = [], stats = [], selectedDayId = null, bookingColumnMissing = false, lateColumnsMissing = false, venueColumnMissing = false, awardYear = null,
     coffeeMissing = false, amountsMissing = false, coffeeAmounts = [], showCoffeeAmount = true;
 const showAmounts = () => !amountsMissing && (showCoffeeAmount || isAdmin());
@@ -2210,6 +2210,7 @@ async function loadRecords(){
   const dayIds = new Set(days.filter(x=>!x.cancelled).map(x=>x.id));
   games = g.data.filter(x=>dayIds.has(x.day_id)); statsAll = s.data.filter(x=>dayIds.has(x.day_id));
   stats = statsAll.filter(x=>!isGuestPid(x.player_id));   // 게스트 선수 기록은 집계에서 뺌
+  { const ok = new Set(bothDays.map(x=>x.id)); bothCoffeeAmounts = coffeeAmounts.filter(x=>ok.has(x.day_id)); bothCoffeeStats = s.data.filter(x=>ok.has(x.day_id) && x.team && !isGuestPid(x.player_id)); }
   coffeeAmounts = coffeeAmounts.filter(x=>dayIds.has(x.day_id));
   if(SPORT === 'soccer' && sportMissing) showErr('축구 기록을 쓰려면 Supabase에서 setup-sport.sql을 먼저 실행해 주세요.');
   if(!days.some(x=>x.id===selectedDayId)) selectedDayId = days[0]?.id ?? null;
@@ -2309,8 +2310,9 @@ function aggregate(period){
   };
   const inPeriod = id => inDate(dayDate[id]);
   const agg = new Map(players.filter(p=>!p.isGuest).map(p=>[p.id, {id:p.id, name:p.name, att:0, w:0, d:0, l:0, g:0, a:0, mvp:0, bk:0, late:0, ns:0, cf:0, cl:0, cfAmt:0}]));
-  days.forEach(d=>{
-    if(!inDate(d.played_on) || d.cancelled) return;
+  // 커피: 풋살·축구 합쳐서
+  bothDays.forEach(d=>{
+    if(!inDate(d.played_on)) return;
     (d.coffee_payers || []).forEach(pid=>{ const x = agg.get(pid); if(x) x.cf++; });
   });
   // 출석·지각·노쇼·구장 예약: 풋살·축구 합쳐서, 같은 날은 1번만
@@ -2323,9 +2325,9 @@ function aggregate(period){
     (d.noshows || []).forEach(pid=>mark('ns', pid, d.played_on)); });
   bothStats.forEach(r=>{ const dt = bothDate[r.day_id]; if(inDate(dt)) mark('att', r.player_id, dt); });
   // 커피 내기 진 팀 선수 = 내기 패, 금액은 공개된 경우에만 데이터가 있음
-  const coffeeTeamsOf = Object.fromEntries(days.map(d=>[d.id, d.coffee_teams || []]));
-  stats.forEach(r=>{ if(r.team && inPeriod(r.day_id) && coffeeTeamsOf[r.day_id]?.includes(r.team)){ const x = agg.get(r.player_id); if(x) x.cl++; } });
-  coffeeAmounts.forEach(a=>{ if(inPeriod(a.day_id)){ const x = agg.get(a.player_id); if(x) x.cfAmt += a.amount; } });
+  const coffeeTeamsOf = Object.fromEntries(bothDays.map(d=>[d.id, d.coffee_teams || []]));
+  bothCoffeeStats.forEach(r=>{ if(inDate(bothDate[r.day_id]) && coffeeTeamsOf[r.day_id]?.includes(r.team)){ const x = agg.get(r.player_id); if(x) x.cl++; } });
+  bothCoffeeAmounts.forEach(a=>{ if(inDate(bothDate[a.day_id])){ const x = agg.get(a.player_id); if(x) x.cfAmt += a.amount; } });
   stats.forEach(r=>{
     const x = agg.get(r.player_id);
     if(!x || !inPeriod(r.day_id)) return;
@@ -2519,13 +2521,26 @@ function dayListBlock(field, label, placeholder, missingSql){
   return `<h3 class="sub">${label}</h3>
     <div class="row" style="gap:6px">
       ${ids.map(pid=>{ const pl = players.find(x=>x.id===pid); return pl ? `<span class="bkChip ${field==='noshows'?'nsChip':''}">${avatar(pl.name,'sm')}${esc(pl.name)}<button class="del" data-list-del="${field}:${pid}" aria-label="빼기">×</button></span>` : ''; }).join('') || '<span class="muted">없음</span>'}
-      <select data-list-sel="${field}"><option value="">${placeholder}</option>${players.filter(x=>!ids.includes(x.id)).sort((a,b)=>a.name.localeCompare(b.name,'ko')).map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select>
+      <select data-list-sel="${field}"><option value="">${placeholder}</option>${(()=>{
+        // 지각: 그날 출석한 사람만 · 게스트 제외 (출석이 아직 없으면 회원 전체)
+        if(field !== 'lates') return players;
+        const att = new Set(statsAll.filter(r=>r.day_id === selectedDayId).map(r=>r.player_id));
+        const mem = players.filter(x=>!x.isGuest);
+        return att.size ? mem.filter(x=>att.has(x.id)) : mem; })().filter(x=>!ids.includes(x.id)).sort((a,b)=>a.name.localeCompare(b.name,'ko')).map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select>
       <button class="ghost" data-list-add="${field}">추가</button>
     </div>`;
+}
+// 축구: 상대팀과 한 매치인지 (기록일지 등록 때 meta.opp 저장 / 팀이 A 하나뿐)
+function soccerVsOpp(dayId){
+  const gs = games.filter(g=>g.day_id === dayId);
+  if(gs.some(g=>(g.events || []).some(e=>e.k === 'meta' && e.opp))) return true;
+  const teams = new Set(statsAll.filter(r=>r.day_id === dayId && r.team).map(r=>r.team));
+  return teams.size === 1;
 }
 // 커피 내기 입력 블록 (진 팀 · 낸 사람 · 금액)
 function coffeeBlock(){
   if(!hasCoffee()) return '';
+  if(SPORT === 'soccer' && soccerVsOpp(selectedDayId)) return '';   // 축구는 자체전에서만 (상대팀 매치는 X)
   if(coffeeMissing) return '<h3 class="sub">☕ 커피 내기</h3><p class="muted">기록하려면 Supabase에서 setup-coffee.sql을 먼저 실행해 주세요.</p>';
   const day = days.find(x=>x.id===selectedDayId) || {};
   const used = [...new Set(statsAll.filter(r=>r.day_id===selectedDayId).map(r=>r.team).filter(Boolean))].sort();
@@ -3569,7 +3584,7 @@ startApp();
 
 /* ===================== 선수 로그인 (비밀번호 4자리) · 참석 투표 ===================== */
 const PL_TOKEN_KEY = 'jfc-player-token';
-const APP_VERSION = '2026.12.13-3';   // 화면이 최신인지 확인용 (내 이름 → 메뉴 맨 아래)
+const APP_VERSION = '2026.12.13-4';   // 화면이 최신인지 확인용 (내 이름 → 메뉴 맨 아래)
 let plToken = store.get(PL_TOKEN_KEY), mePid = null;
 let bonds = [], bondsMissing = false;
 let vChanges = [], lateMissing = false;   // 이번 경기 '마감 후 변경' 내역   // 이번 경기 '같은 팀 묶기' [{a, b}]
