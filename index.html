@@ -3547,7 +3547,7 @@ startApp();
 
 /* ===================== 선수 로그인 (비밀번호 4자리) · 참석 투표 ===================== */
 const PL_TOKEN_KEY = 'jfc-player-token';
-const APP_VERSION = '2026.12.12-7';   // 화면이 최신인지 확인용 (내 이름 → 메뉴 맨 아래)
+const APP_VERSION = '2026.12.13-1';   // 화면이 최신인지 확인용 (내 이름 → 메뉴 맨 아래)
 let plToken = store.get(PL_TOKEN_KEY), mePid = null;
 let bonds = [], bondsMissing = false;
 let vChanges = [], lateMissing = false;   // 이번 경기 '마감 후 변경' 내역   // 이번 경기 '같은 팀 묶기' [{a, b}]
@@ -3604,7 +3604,7 @@ async function loadVotes(){
   bondsMissing = !!nb.error; bonds = nb.error ? [] : nb.data;
   lateMissing = !!nch.error; vChanges = nch.error ? [] : nch.data;
   renderVote(); if(isAdmin()) renderAuto();
-  if(SPORT === 'soccer' && LU.date !== (vMatch?.next || null)) loadLineup(); else renderLineup();
+  if(SPORT === 'soccer' && LU.date !== luDate()) loadLineup(); else renderLineup();
 }
 
 function renderVote(){
@@ -4856,10 +4856,17 @@ const luP = id => players.find(p=>p.id === id);
 const luName = id => luP(id)?.name || '?';
 const luNo = id => { const p = luP(id); return p?.number != null ? noLabel(p.number) : p?.isGuest ? '' : (p?.name || '?').slice(0, 1); };   // 게스트는 번호 칸 비움
 
+// 라인업 날짜: 경기 당일은 하루 종일 그날 경기 (투표는 당일 11시에 다음 경기로 넘어가도 라인업은 유지)
+function luDate(){
+  const kstToday = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+  const todayMatch = events.filter(e=>e.kind === '경기' && (!e.sport || e.sport === 'both' || e.sport === SPORT))
+    .some(e=>nextOccurrence(e, kstToday) === kstToday);
+  return todayMatch ? kstToday : (vMatch?.next || null);
+}
 async function loadLineup(){
   const card = $('luCard'); if(!card) return;
   if(SPORT !== 'soccer' || !sb){ card.style.display = 'none'; return; }
-  const date = vMatch?.next || null, seq = ++LU.seq;
+  const date = luDate(), seq = ++LU.seq;
   if(date !== LU.date){ LU = {...LU, date, data: null, pub: null, pubAt: null, savedAt: null, by: null, dirty: false, sel: null, cur: 0, vcur: 0, edit: false}; }
   if(!date){ renderLineup(); return; }
   LU.loading = true; renderLineup();
