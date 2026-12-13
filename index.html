@@ -204,6 +204,15 @@
   }
 
   .luTabs2{display:flex;gap:6px;margin:0 0 12px;border-bottom:2px solid var(--line)}
+  /* 참석 투표 탭 (경기 + 회식 등) */
+  .vtTabs{display:flex;gap:5px;margin:0 0 14px;background:var(--head, #f0f3f7);padding:4px;border-radius:12px}
+  .vtTabs button{flex:1;min-width:0;border:0;background:none;padding:9px 6px;border-radius:9px;font-weight:800;font-size:13px;letter-spacing:-.2px;color:var(--muted);display:flex;align-items:center;justify-content:center;gap:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .vtTabs button.on{background:var(--card);color:var(--text);box-shadow:0 1px 3px #0002}
+  .vtDot{flex:none;width:7px;height:7px;border-radius:50%;background:#e5484d}
+  .vtDone{flex:none;font-size:11px;color:var(--accent);font-weight:800}
+  .evVoteTag{font-size:11px;background:var(--accent2);color:var(--accent);border-radius:6px;padding:1px 6px;margin-left:6px;font-weight:800;white-space:nowrap}
+  .evVoteRow{display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:14px;white-space:nowrap}
+  .evVoteRow select{width:auto}
   /* 쿼터 로테이션 */
   .rotBar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 10px}
   .rotBar .rotLb{font-weight:700;color:var(--muted);font-size:13px;margin-left:4px}
@@ -1267,6 +1276,8 @@
       <div class="row" style="margin-top:8px">
         <input type="text" id="evTitle" maxlength="60" placeholder="제목 (예: 정기 경기, 10월 회비)">
         <input type="text" id="evPlace" maxlength="60" placeholder="장소·메모 (선택)">
+        <label class="evVoteRow" id="evVoteRow"><input type="checkbox" id="evVote"> 🗳️ 참석 투표 받기
+          <select id="evVoteDl"><option value="d1">마감: 전날 23시</option><option value="d3">마감: 3일 전 23시</option><option value="noon">마감: 당일 정오</option></select></label>
         <button id="evAdd">일정 추가</button>
         <button class="ghost" id="evCancel" style="display:none">취소</button>
       </div>
@@ -3252,13 +3263,17 @@ const KIND_ICON = {경기:'⚽', 회비:'💰', 기타:'📌'};
 const REPEAT_LABEL = {weekly:'매주', monthly:'매월', halfyear:'6개월마다'};
 async function loadEvents(){
   if(!sb) return;
-  let r = await sb.from('events').select('id,event_date,event_time,kind,title,place,repeat,sport').order('event_date');
+  let r = await sb.from('events').select('id,event_date,event_time,kind,title,place,repeat,sport,vote,vote_dl').order('event_date');
+  evVoteMissing = !!(r.error && /vote/i.test(r.error.message));
+  if(evVoteMissing) r = await sb.from('events').select('id,event_date,event_time,kind,title,place,repeat,sport').order('event_date');
   eventsSportMissing = !!(r.error && /sport|column/i.test(r.error.message));
   if(eventsSportMissing) r = await sb.from('events').select('id,event_date,event_time,kind,title,place,repeat').order('event_date');
   eventsMissing = !!r.error;
   events = r.error ? [] : r.data;
+  syncEvVoteRow();
   renderSchedule();
   syncVote();
+  loadEventVotes();
 }
 const addDays = (str, n) => { const d = new Date(str + 'T00:00:00'); d.setDate(d.getDate() + n); return d.toLocaleDateString('sv-SE'); };
 const daysBetween = (a, b) => Math.round((new Date(b + 'T00:00:00') - new Date(a + 'T00:00:00')) / 86400000);
@@ -3316,7 +3331,7 @@ function renderSchedule(){
         <div class="evDate"><b>${d.getMonth()+1}/${d.getDate()}</b><span>${d.toLocaleDateString('ko-KR',{weekday:'short'})}</span></div>
         <div class="evBody">
           <div class="evTop">
-            <span class="evTitle">${KIND_ICON[e.kind] || '📌'} ${esc(e.title)}</span>${e.repeat !== 'none' ? `<span class="rep">${REPEAT_LABEL[e.repeat]}</span>` : ''}
+            <span class="evTitle">${KIND_ICON[e.kind] || '📌'} ${esc(e.title)}</span>${e.vote && e.kind !== '경기' ? `<span class="evVoteTag">🗳️ 참석 ${evVotes.filter(v=>v.event_id === e.id && v.event_date === e.next && v.status === 'yes').length}</span>` : ''}${e.repeat !== 'none' ? `<span class="rep">${REPEAT_LABEL[e.repeat]}</span>` : ''}
             <span class="evRight">${badge}<button class="evEdit admin-only" data-edit-ev="${e.id}" title="수정" aria-label="수정">✏️</button><button class="del admin-only" data-del-ev="${e.id}" aria-label="삭제">×</button></span>
           </div>
           <div class="evMeta">${(()=>{
@@ -3348,6 +3363,7 @@ function startEditEvent(id){
   $('evKind').value = ev.kind; $('evRepeat').value = ev.repeat;
   $('evTitle').value = ev.title; $('evPlace').value = ev.place || '';
   if(ev.sport) $('evSport').value = ev.sport;
+  $('evVote').checked = !!ev.vote; $('evVoteDl').value = ev.vote_dl || 'd1'; syncEvVoteRow();
   $('evAdd').textContent = '수정 저장'; $('evCancel').style.display = '';
   document.querySelector('.schedForm').classList.add('editing');
   document.querySelector('.schedForm').scrollIntoView({behavior:'smooth', block:'center'});
@@ -3358,14 +3374,19 @@ function stopEditEvent(){
   $('evAdd').textContent = '일정 추가'; $('evCancel').style.display = 'none';
   document.querySelector('.schedForm').classList.remove('editing');
   $('evTitle').value = ''; $('evPlace').value = '';
+  $('evVote').checked = false; $('evVoteDl').value = 'd1'; syncEvVoteRow();
 }
 $('evCancel').onclick = stopEditEvent;
+// 경기가 아닌 일정만 '참석 투표 받기' (경기는 원래 투표가 있음)
+function syncEvVoteRow(){ $('evVoteRow').style.display = evVoteMissing || $('evKind').value === '경기' ? 'none' : ''; $('evVoteDl').disabled = !$('evVote').checked; }
+$('evVote').addEventListener('change', syncEvVoteRow);
 $('evAdd').onclick = async ()=>{
   const row = {
     event_date: $('evDate').value, event_time: $('evTime').value || null, kind: $('evKind').value,
     title: $('evTitle').value.trim(), place: $('evPlace').value.trim() || null, repeat: $('evRepeat').value,
   };
   if(!eventsSportMissing) row.sport = $('evSport').value;
+  if(!evVoteMissing){ row.vote = row.kind !== '경기' && $('evVote').checked; row.vote_dl = $('evVoteDl').value; }
   if(!row.event_date || !row.title){ alert('날짜와 제목을 넣어주세요'); return; }
   $('evAdd').disabled = true;
   const ok = editingEventId
@@ -3379,6 +3400,7 @@ $('evKind').addEventListener('change', ()=>{
   if(!$('evTitle').value.trim()) $('evTitle').value = {경기:'정기 경기', 회비:'회비 내는 날', 기타:''}[$('evKind').value] || '';
   // 경기 일정은 지금 종목, 회비·기타는 공통이 기본
   $('evSport').value = $('evKind').value === '경기' ? SPORT : 'both';
+  syncEvVoteRow();
 });
 
 
@@ -3547,7 +3569,7 @@ startApp();
 
 /* ===================== 선수 로그인 (비밀번호 4자리) · 참석 투표 ===================== */
 const PL_TOKEN_KEY = 'jfc-player-token';
-const APP_VERSION = '2026.12.13-2';   // 화면이 최신인지 확인용 (내 이름 → 메뉴 맨 아래)
+const APP_VERSION = '2026.12.13-3';   // 화면이 최신인지 확인용 (내 이름 → 메뉴 맨 아래)
 let plToken = store.get(PL_TOKEN_KEY), mePid = null;
 let bonds = [], bondsMissing = false;
 let vChanges = [], lateMissing = false;   // 이번 경기 '마감 후 변경' 내역   // 이번 경기 '같은 팀 묶기' [{a, b}]
@@ -3607,8 +3629,78 @@ async function loadVotes(){
   if(SPORT === 'soccer' && LU.date !== luDate()) loadLineup(); else renderLineup();
 }
 
+/* ---------- 일정 투표 (회식 등 경기 아닌 일정) ---------- */
+var evVotes = [], evVoteMissing = false, evVoteTableMissing = false;   // var: 위쪽 함수가 먼저 불러도 안전하게
+const VT = {tab: 'm'};
+// 투표 받는 일정: 오늘부터 2주 안, 경기 아닌 것
+function voteEvents(){
+  const today = todayStr();
+  return events.filter(e=>e.vote && e.kind !== '경기' && (!e.sport || e.sport === 'both' || e.sport === SPORT))
+    .map(e=>({...e, next: nextOccurrence(e, today)})).filter(e=>e.next >= today && daysBetween(today, e.next) <= 14)
+    .sort((a,b)=>a.next.localeCompare(b.next) || (a.event_time || '').localeCompare(b.event_time || ''));
+}
+const evDeadline = e => { const [y, m, d] = e.next.split('-').map(Number);
+  return e.vote_dl === 'noon' ? new Date(Date.UTC(y, m - 1, d, 3)) : new Date(Date.UTC(y, m - 1, d - (e.vote_dl === 'd3' ? 3 : 1), 14)); };   // KST 정오 / 23시
+async function loadEventVotes(){
+  if(!sb || evVoteMissing) return;
+  const evs = events.filter(e=>e.vote && e.kind !== '경기');
+  if(!evs.length){ evVotes = []; return; }
+  const r = await sb.from('event_votes').select('event_id,event_date,player_id,status').in('event_id', evs.map(e=>e.id)).gte('event_date', todayStr());
+  evVoteTableMissing = !!r.error; evVotes = r.error ? [] : r.data;
+  renderVote(); renderSchedule();
+}
+function eventVoteHtml(e){
+  if(evVoteTableMissing) return '<p class="muted">일정 투표를 쓰려면 Supabase에서 46-setup-event-votes.sql을 먼저 실행해 주세요.</p>';
+  const me = myPlayer(), dl = evDeadline(e), closed = Date.now() > dl.getTime();
+  const vs = evVotes.filter(v=>v.event_id === e.id && v.event_date === e.next);
+  const my = me ? vs.find(v=>v.player_id === me.id)?.status : null;
+  const byName = (a,b)=>a.name.localeCompare(b.name,'ko'), P = id => players.find(x=>x.id === id);
+  const yes = vs.filter(v=>v.status === 'yes').map(v=>P(v.player_id)).filter(Boolean).sort(byName);
+  const no = vs.filter(v=>v.status === 'no').map(v=>P(v.player_id)).filter(Boolean).sort(byName);
+  const voted = new Set(vs.map(v=>v.player_id));
+  const waiting = players.filter(x=>!x.isGuest && !exemptIds.has(x.id) && !voted.has(x.id)).sort(byName);
+  const chip = x => `<span class="vtNm${me && x.id === me.id ? ' mine' : ''}">${esc(x.name)}</span>`;
+  const d = new Date(e.next + 'T00:00:00'), dd = daysBetween(todayStr(), e.next), k = new Date(dl.getTime() + 9 * 3600e3);
+  const dlTxt = `${k.getUTCMonth() + 1}/${k.getUTCDate()} (${'일월화수목금토'[k.getUTCDay()]}) ${String(k.getUTCHours()).padStart(2, '0')}:00`;
+  return `<div class="vtHead"><b>${KIND_ICON[e.kind] || '📌'} ${esc(e.title)}</b><span class="muted" style="font-size:13px;font-weight:700">${dd <= 0 ? '오늘' : dd === 1 ? '내일' : `D-${dd}`}</span></div>
+    <div class="vtWhen"><div class="vtDate">📅 ${d.getMonth()+1}월 ${d.getDate()}일 (${d.toLocaleDateString('ko-KR',{weekday:'short'})})${e.event_time ? `<span>${esc(e.event_time)}</span>` : ''}</div>${e.place ? `<div class="vtPlace">📍 ${esc(e.place)}</div>` : ''}</div>
+    <div class="vtDl${closed ? ' closed' : ''}">${closed ? '🔒 투표 마감 · 변경은 운영진에게 말해 주세요' : `🕚 투표 마감 ${dlTxt}`}</div>
+    ${me ? `<div class="vtBtns${closed ? ' locked' : ''}"><button class="yes${my === 'yes' ? ' on' : ''}" data-ev="yes" ${closed ? 'disabled' : ''}>✅ 참석</button><button class="no${my === 'no' ? ' on' : ''}" data-ev="no" ${closed ? 'disabled' : ''}>❌ 불참</button></div>` : '<button class="vtLogin" id="vtLogin">🙋 로그인하고 투표하기</button>'}
+    <div class="vtCount">참석 <b>${yes.length}명</b> · 불참 ${no.length}명 · 미응답 ${waiting.length}명</div>
+    ${yes.length ? `<div class="vtSub">참석 (${yes.length})</div><div class="vtNames">${yes.map(chip).join('')}</div>` : ''}
+    ${no.length ? `<div class="vtSub">불참 (${no.length})</div><div class="vtNames">${no.map(chip).join('')}</div>` : ''}
+    ${waiting.length ? `<div class="vtSub">아직 투표 안 함 (${waiting.length})</div><div class="vtNames">${waiting.map(chip).join('')}</div>` : ''}`;
+}
+function bindEventVote(e){
+  const box = $('voteBox');
+  if($('vtLogin')) $('vtLogin').onclick = openPicker;
+  box.querySelectorAll('[data-ev]').forEach(b=>b.onclick = async ()=>{
+    const me = myPlayer(); if(!me) return;
+    const cur = evVotes.find(v=>v.event_id === e.id && v.event_date === e.next && v.player_id === me.id)?.status;
+    const st = cur === b.dataset.ev ? 'none' : b.dataset.ev;   // 같은 버튼 다시 누르면 취소
+    b.disabled = true;
+    const {error} = await sb.rpc('player_event_vote', {p_token: plToken, p_event_id: e.id, p_date: e.next, p_status: st});
+    if(error){ alert(rpcMsg(error) || error.message); b.disabled = false; return; }
+    await loadEventVotes();
+  });
+}
+
 function renderVote(){
   const card = $('voteCard'), box = $('voteBox'); if(!card || !box) return;
+  renderVoteMain();
+  // 경기 + 투표 받는 다른 일정(회식 등)을 탭으로
+  const evs = voteEvents(); if(!evs.length || voteMissing) return;
+  const me = myPlayer(), mine = e => me ? evVotes.find(v=>v.event_id === e.id && v.event_date === e.next && v.player_id === me.id)?.status : null;
+  if(VT.tab !== 'm' && !evs.some(e=>e.id === VT.tab)) VT.tab = 'm';
+  const mMine = me && vMatch ? votes.find(v=>v.player_id === me.id)?.status : null;
+  const mark = st => st ? `<span class="vtDone">${st === 'yes' ? '참석' : '불참'}</span>` : me ? '<span class="vtDot"></span>' : '';
+  const tabs = `<div class="vtTabs">${vMatch ? `<button data-vt="m" class="${VT.tab === 'm' ? 'on' : ''}">⚽ ${esc(vMatch.title || '경기')} ${mark(mMine)}</button>` : ''}${evs.map(e=>`<button data-vt="${e.id}" class="${VT.tab === e.id ? 'on' : ''}">${KIND_ICON[e.kind] || '📌'} ${esc(e.title)} ${mark(mine(e))}</button>`).join('')}</div>`;
+  if(VT.tab !== 'm' || !vMatch){ if(VT.tab === 'm') VT.tab = evs[0].id; box.innerHTML = tabs + eventVoteHtml(evs.find(e=>e.id === VT.tab)); bindEventVote(evs.find(e=>e.id === VT.tab)); }
+  else box.insertAdjacentHTML('afterbegin', tabs);
+  box.querySelectorAll('[data-vt]').forEach(b=>b.onclick = ()=>{ VT.tab = b.dataset.vt === 'm' ? 'm' : +b.dataset.vt; renderVote(); });
+}
+function renderVoteMain(){
+  const card = $('voteCard'), box = $('voteBox');
   card.classList.toggle('admin-only', voteMissing);
   if(voteMissing){ box.innerHTML = '<p class="muted">참석 투표를 쓰려면 Supabase에서 16 · 18 · 19 · 20번 SQL을 먼저 실행해 주세요.</p>'; return; }
   const me = myPlayer(), m = vMatch;
