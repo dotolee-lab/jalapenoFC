@@ -217,6 +217,11 @@
   .vtDot{flex:none;width:7px;height:7px;border-radius:50%;background:#e5484d;margin-top:2px}
   .vtDone{flex:none;font-size:11px;color:var(--accent);font-weight:800}
   .evVoteTag{font-size:11px;background:var(--accent2);color:var(--accent);border-radius:6px;padding:1px 6px;margin-left:6px;font-weight:800;white-space:nowrap}
+  .evBookRow{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:14px;font-weight:700}
+  .evBookRow select{width:auto}
+  .evBookChip{display:inline-flex;align-items:center;gap:3px;background:var(--accent2);color:var(--accent);border-radius:8px;padding:3px 4px 3px 9px;font-size:13px;font-weight:800;margin-right:4px}
+  .evBookChip button{border:0;background:none;color:inherit;padding:0 4px;font-size:15px;line-height:1;cursor:pointer;min-height:0}
+  .evBook{font-size:12px;color:var(--muted);font-weight:700;margin-top:2px}
   .evVoteRow{display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:14px;white-space:nowrap}
   .evVoteRow select{width:auto}
   /* 쿼터 로테이션 */
@@ -1282,6 +1287,7 @@
       <div class="row" style="margin-top:8px">
         <input type="text" id="evTitle" maxlength="60" placeholder="제목 (예: 정기 경기, 10월 회비)">
         <input type="text" id="evPlace" maxlength="60" placeholder="장소·메모 (선택)">
+        <div class="evBookRow" id="evBookRow"><span class="muted">📞 구장 예약</span><span id="evBookChips"></span><select id="evBookSel"><option value="">예약한 사람 추가…</option></select></div>
         <label class="evVoteRow" id="evVoteRow"><input type="checkbox" id="evVote"> 🗳️ 참석 투표 받기
           <select id="evVoteDl"><option value="d1">마감: 전날 23시</option><option value="d3">마감: 3일 전 23시</option><option value="noon">마감: 당일 정오</option></select></label>
         <button id="evAdd">일정 추가</button>
@@ -3318,7 +3324,8 @@ async function loadEvents(){
   if(eventsSportMissing) r = await sb.from('events').select('id,event_date,event_time,kind,title,place,repeat').order('event_date');
   eventsMissing = !!r.error;
   events = r.error ? [] : r.data;
-  syncEvVoteRow();
+  syncEvVoteRow(); renderEvBook();
+  loadBookings();
   renderSchedule();
   syncVote();
   loadEventVotes();
@@ -3386,7 +3393,8 @@ function renderSchedule(){
             const venue = e.kind === '경기' ? days.find(d=>d.played_on === e.next)?.venue : null;
             const place = venue || e.place;
             const where = place ? (e.kind === '경기' || venue ? `📍 ${shortMapLink(place)}` : esc(place)) : '';
-            return [e.event_time, where].filter(Boolean).join(' · ');
+            const bk = e.kind === '경기' ? bookingOf(e).map(id=>players.find(x=>x.id === id)?.name).filter(Boolean) : [];
+            return [e.event_time, where].filter(Boolean).join(' · ') + (bk.length ? `<div class="evBook">📞 예약 ${bk.map(esc).join(', ')}</div>` : '');
           })()}</div>
         </div>
         ${e.kind === '경기' ? wxSlot(e, dd) : ''}
@@ -3404,6 +3412,26 @@ function renderSchedule(){
 }
 // 일정 수정: 입력칸에 채워 넣고 저장 버튼을 '수정 저장'으로
 let editingEventId = null;
+/* ---------- 경기 일정의 구장 예약자 (그날 경기 기록 '구장 예약'에 자동으로) ---------- */
+var bookings = [], bookingTblMissing = false, evBook = [];
+const evBookDate = ev => ev.repeat && ev.repeat !== 'none' ? nextOccurrence(ev, todayStr()) : ev.event_date;   // 반복 일정은 다가오는 날짜
+const evBookSport = ev => ev.sport && ev.sport !== 'both' ? ev.sport : SPORT;
+const bookingOf = ev => bookings.find(b=>b.played_on === evBookDate(ev) && b.sport === evBookSport(ev))?.bookers || [];
+async function loadBookings(){
+  if(!sb) return;
+  const r = await sb.from('match_bookings').select('played_on,sport,bookers').gte('played_on', todayStr());
+  bookingTblMissing = !!r.error; bookings = r.error ? [] : r.data;
+  renderSchedule();
+}
+function renderEvBook(){
+  const row = $('evBookRow'); if(!row) return;
+  row.style.display = bookingTblMissing || $('evKind').value !== '경기' ? 'none' : '';
+  $('evBookChips').innerHTML = evBook.map(id=>{ const p = players.find(x=>x.id === id); return p ? `<span class="evBookChip">${esc(p.name)}<button data-unbook="${id}" aria-label="빼기">×</button></span>` : ''; }).join('');
+  $('evBookSel').innerHTML = '<option value="">예약한 사람 추가…</option>' + players.filter(p=>!p.isGuest && !evBook.includes(p.id)).sort((a,b)=>a.name.localeCompare(b.name,'ko')).map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join('');
+  row.querySelectorAll('[data-unbook]').forEach(b=>b.onclick = ()=>{ evBook = evBook.filter(x=>x !== +b.dataset.unbook); renderEvBook(); });
+}
+$('evBookSel').onchange = e=>{ const id = +e.target.value; if(id && !evBook.includes(id)) evBook.push(id); renderEvBook(); };
+
 function startEditEvent(id){
   const ev = events.find(x=>x.id === id); if(!ev) return;
   editingEventId = id;
@@ -3412,6 +3440,7 @@ function startEditEvent(id){
   $('evTitle').value = ev.title; $('evPlace').value = ev.place || '';
   if(ev.sport) $('evSport').value = ev.sport;
   $('evVote').checked = !!ev.vote; $('evVoteDl').value = ev.vote_dl || 'd1'; syncEvVoteRow();
+  evBook = bookingOf(ev).slice(); renderEvBook();
   $('evAdd').textContent = '수정 저장'; $('evCancel').style.display = '';
   document.querySelector('.schedForm').classList.add('editing');
   document.querySelector('.schedForm').scrollIntoView({behavior:'smooth', block:'center'});
@@ -3423,6 +3452,7 @@ function stopEditEvent(){
   document.querySelector('.schedForm').classList.remove('editing');
   $('evTitle').value = ''; $('evPlace').value = '';
   $('evVote').checked = false; $('evVoteDl').value = 'd1'; syncEvVoteRow();
+  evBook = []; renderEvBook();
 }
 $('evCancel').onclick = stopEditEvent;
 // 경기가 아닌 일정만 '참석 투표 받기' (경기는 원래 투표가 있음)
@@ -3441,6 +3471,14 @@ $('evAdd').onclick = async ()=>{
     ? await q(sb.from('events').update(row).eq('id', editingEventId), '일정을 수정하지 못했어요')
     : await q(sb.from('events').insert(row), '일정을 추가하지 못했어요');
   $('evAdd').disabled = false;
+  // 경기 일정: 구장 예약자 저장 (비우면 지움) → 그날 경기일이 생기거나 이미 있으면 '구장 예약'에 자동으로
+  if(ok && row.kind === '경기' && !bookingTblMissing){
+    const ev = {...row}, date = evBookDate(ev), sport = evBookSport(ev);
+    const had = bookings.some(b=>b.played_on === date && b.sport === sport);
+    if(evBook.length) await q(sb.from('match_bookings').upsert({played_on: date, sport, bookers: evBook, updated_at: new Date().toISOString()}), '구장 예약자를 저장하지 못했어요');
+    else if(had) await q(sb.from('match_bookings').delete().eq('played_on', date).eq('sport', sport));
+    await loadBookings(); if(evBook.length) loadRecords();
+  }
   if(ok){ stopEditEvent(); await loadEvents(); }
 };
 $('evKind').addEventListener('change', ()=>{
@@ -3448,7 +3486,7 @@ $('evKind').addEventListener('change', ()=>{
   if(!$('evTitle').value.trim()) $('evTitle').value = {경기:'정기 경기', 회비:'회비 내는 날', 기타:''}[$('evKind').value] || '';
   // 경기 일정은 지금 종목, 회비·기타는 공통이 기본
   $('evSport').value = $('evKind').value === '경기' ? SPORT : 'both';
-  syncEvVoteRow();
+  syncEvVoteRow(); renderEvBook();
 });
 
 
@@ -3618,7 +3656,7 @@ startApp();
 
 /* ===================== 선수 로그인 (비밀번호 4자리) · 참석 투표 ===================== */
 const PL_TOKEN_KEY = 'jfc-player-token';
-const APP_VERSION = '2026.12.18-1';   // 화면이 최신인지 확인용 (내 이름 → 메뉴 맨 아래)
+const APP_VERSION = '2026.12.18-2';   // 화면이 최신인지 확인용 (내 이름 → 메뉴 맨 아래)
 let plToken = store.get(PL_TOKEN_KEY), mePid = null;
 let bonds = [], bondsMissing = false;
 let vChanges = [], lateMissing = false;   // 이번 경기 '마감 후 변경' 내역   // 이번 경기 '같은 팀 묶기' [{a, b}]
