@@ -204,6 +204,12 @@
   }
 
   .luTabs2{display:flex;gap:6px;margin:0 0 12px;border-bottom:2px solid var(--line)}
+  /* 12시 합류 (2타임 경기) */
+  .lateTg{margin-left:6px;border:1px solid var(--line);background:var(--card);color:var(--muted);border-radius:7px;padding:1px 7px;font-size:11.5px;font-weight:800;cursor:pointer;white-space:nowrap}
+  .lateTg.on{background:#7c5cd6;border-color:#7c5cd6;color:#fff}
+  .badge.lateB{background:#efeafc;color:#6a4bc4}
+  .lateLine{font-size:12px;color:#6a4bc4;font-weight:700;margin:-2px 0 4px}
+  .lateInfo{font-size:13px;color:#6a4bc4;font-weight:700;display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}
   /* 참석 투표 탭 (경기 + 회식 등) */
   .vtTabs{display:flex;gap:5px;margin:0 0 14px;background:var(--head, #f0f3f7);padding:4px;border-radius:12px}
   .vtTabs button{flex:1;min-width:0;border:0;background:none;padding:8px 6px;border-radius:9px;font-weight:800;font-size:13px;letter-spacing:-.2px;line-height:1.3;color:var(--muted);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;white-space:normal;word-break:keep-all;text-align:center}
@@ -1390,6 +1396,7 @@
       <select id="teamSize"></select>
       <button id="make">팀 구성하기</button>
       <button class="ghost" id="again">다시 섞기</button>
+      <span id="lateInfo" class="lateInfo"></span>
       <label class="chk switch"><input type="checkbox" id="formToggle" checked> <b>📈 최근 폼 반영</b></label>
     </div>
     <p class="muted">1인당 평균 점수가 비슷하게(인원이 많은 팀은 총점이 더 높게), 포지션·키퍼 인원과 키퍼 실력·능력치(패스·드리블·수비·스피드·슈팅)는 팀마다 고르게 나눠요. 최근 폼 반영을 끄면 폼 점수는 빼고 계산해요. 팀을 구성한 뒤 팀마다 전술 그림을 고를 수 있어요.</p>
@@ -1597,6 +1604,12 @@ let sb = null, session = null, players = [], lastTeams = null, guestColMissing =
 // 게스트 선수: 투표·팀 구성에는 들어가고, 출석·기록·순위에는 안 남음
 const isGuestPid = id => !!players.find(p=>p.id === id)?.isGuest;
 const guestBadge = '<span class="badge guestB">게스트</span>';
+// 늦게 합류 (2타임 경기: 12시부터 오는 사람) — 팀 나누기에서 1타임·2타임 밸런스를 같이 맞춤
+const lateKey = () => 'jfc-late-' + SPORT;
+let lateIds = new Set((()=>{ try{ return JSON.parse(localStorage.getItem(lateKey()) || '[]'); }catch(e){ return []; } })());
+const saveLate = () => { try{ localStorage.setItem(lateKey(), JSON.stringify([...lateIds])); }catch(e){} };
+const isLate = p => !!p && (p.late || lateIds.has(p.id));
+const lateBadge = '<span class="badge lateB">12시~</span>';
 // 이름에 이미 '게스트'가 들어 있으면 보라색 표시는 생략 (두 번 나오지 않게)
 const showGuestTag = name => !/게스트/.test(String(name || ''));
 const isAdmin = () => !!session;
@@ -1707,7 +1720,7 @@ function render(){
     if(idx >= L_SHOW) tr.className = 'lExtra';
     tr.innerHTML = `
       <td>${canAttend ? `<input type="checkbox" ${p.on?'checked':''} data-k="on">` : (p.on?'✓':'')}</td>
-      <td class="nameCell">${admin ? `<span class="nmText">${esc(p.name)}</span><button class="editName" title="이름 수정" aria-label="이름 수정">✏️</button>` : esc(p.name)}</td>
+      <td class="nameCell">${admin ? `<span class="nmText">${esc(p.name)}</span><button class="editName" title="이름 수정" aria-label="이름 수정">✏️</button>` : esc(p.name)}${admin && p.on ? `<button class="lateTg${lateIds.has(p.id) ? ' on' : ''}" title="2타임(12시)부터 오는 사람">${lateIds.has(p.id) ? '12시~' : '10시'}</button>` : ''}</td>
       ${admin ? `
       <td class="rc"><select data-k="grade">${[5,4,3,2,1].map(g=>`<option value="${g}" ${g==p.grade?'selected':''}>${GRADES[g]}</option>`).join('')}</select></td>
       <td class="rc"><select data-k="act">${Object.keys(ACTS).map(x=>`<option ${x===p.act?'selected':''}>${x}</option>`).join('')}</select></td>
@@ -1725,6 +1738,8 @@ function render(){
       else await q(sb.rpc('set_attendance', {p_id:p.id, p_on:p.on}));
     };
     if(admin){
+      const lt = tr.querySelector('.lateTg');
+      if(lt) lt.onclick = ()=>{ lateIds.has(p.id) ? lateIds.delete(p.id) : lateIds.add(p.id); saveLate(); render(); };
       const gkBox = tr.querySelector('[data-k=gk]');
       if(gkBox) gkBox.onchange = async e=>{ p.gk=e.target.checked; await q(sb.from('players').update({gk:p.gk}).eq('id',p.id)); };
       const gkSel = tr.querySelector('[data-gk]');
@@ -1781,6 +1796,7 @@ function count(){
   const byPos = POSITIONS.map(x=>`${x} ${on.filter(p=>p.pos.includes(x)).length}`).join(' · ');
   $('count').textContent = `(전체 ${players.length}명 · 참석 ${on.length}명 — ${byPos})`;
   updateNeed();
+  renderLateInfo();
 }
 
 $('add').onclick = async ()=>{
@@ -1835,7 +1851,14 @@ function cost(teams){
     const teamIdx = new Map(); teams.forEach((t, i)=>t.forEach(p=>teamIdx.set(p.id, i)));
     bonds.forEach(({a, b})=>{ if(teamIdx.has(a) && teamIdx.has(b) && teamIdx.get(a) !== teamIdx.get(b)) pair++; });
   }
-  return s + pos + gk + size + sk + pair * 1000;
+  // 2타임 경기: 12시 합류 인원을 뺀 1타임 전력·인원도 고르게
+  let early = 0;
+  if(teams.some(t=>t.some(p=>lateIds.has(p.id)))){
+    const e = teams.map(t=>t.filter(p=>!lateIds.has(p.id)));
+    if(e.every(t=>t.length)) early = variance(strengths(e)) * 250 + variance(e.map(t=>t.length)) * 100
+      + variance(e.map(t=>t.filter(p=>p.gk).length)) * 2;
+  }
+  return s + pos + gk + size + sk + early + pair * 1000;
 }
 function snake(list, n){
   const teams = Array.from({length:n},()=>[]);
@@ -1980,22 +2003,26 @@ function teamsHtml(teams, withScores, tactics = [], editable = false){
   return `<div class="teams">${teams.map((t,i)=>{
     const tac = validTactic(tactics[i]) ? tactics[i] : '';
     const posLine = POSITIONS.map(x=>`${x} ${t.filter(p=>p.pos.includes(x)).length}`).join(' · ') + (withScores ? ` · 키퍼가능 ${t.filter(p=>p.gk).length}` : '');
-    const members = t.slice().sort((a,b)=>ORDER[a.pos[0]]-ORDER[b.pos[0]] || a.pos.length-b.pos.length || (withScores && !document.body.classList.contains('gradeLocked') ? score(b)-score(a) : a.name.localeCompare(b.name,'ko')));
+    const members = t.slice().sort((a,b)=>(isLate(a) - isLate(b)) || ORDER[a.pos[0]]-ORDER[b.pos[0]] || a.pos.length-b.pos.length || (withScores && !document.body.classList.contains('gradeLocked') ? score(b)-score(a) : a.name.localeCompare(b.name,'ko')));
     const ed = typeof editable === 'function' ? editable(i) : editable;
     const pitch = SPORT !== 'soccer' ? '' : (tac || ed) ? `<div class="pitch">
         ${tac ? pitchSvg(tac) + `<div class="tacLabel">${tac} + GK</div>` : `<div class="tacEmpty">전술 없음</div>`}
         ${ed ? tacticSelect(i, tac) : ''}
       </div>` : '';
-    return `<div class="team"><h3><span>${TEAM_NAMES[i]} (${t.length}명)</span>${withScores ? `<span class="tScore gradeOnly">평균 <b>${avg(t).toFixed(2)}</b> <small>· 총 ${fmt(+sum(t).toFixed(1))}</small></span>` : ''}</h3>
+    return `<div class="team"><h3><span>${TEAM_NAMES[i]} (${t.length}명)</span>${withScores ? `<span class="tScore gradeOnly">평균 <b>${avg(t).toFixed(2)}</b> <small>· 총 ${fmt(+sum(t).toFixed(1))}</small>${t.some(isLate) ? `<small> · 1타임 ${avg(t.filter(p=>!isLate(p))).toFixed(2)}</small>` : ''}</span>` : ''}</h3>
+      ${t.some(isLate) ? `<div class="lateLine">🕙 1타임 ${t.filter(p=>!isLate(p)).length}명 · 🕛 12시 합류 ${t.filter(isLate).length}명</div>` : ''}
       <div class="pos">${posLine}</div>
       <div class="teamBody">
-        <ul>${members.map(p=>`<li><span class="mName" title="${esc(p.name)}">${esc(p.name)}</span>${posBadges(p)}${p.isGuest && showGuestTag(p.name) ? guestBadge : ''}${p.guest ? `${showGuestTag(p.name) ? '<span class="badge guestB">게스트</span>' : ''}${isAdmin() && !withScores && p.tmpGuest ? `<button class="del guestDel" data-guest-del="${esc(p.name)}" title="게스트 빼기" aria-label="게스트 빼기">×</button>` : ''}` : ''}${withScores ? `<span class="badge gradeOnly">${GRADES[p.grade]}</span><span class="badge gradeOnly">활동 ${p.act}</span>` : ''}</li>`).join('')}</ul>
+        <ul>${members.map(p=>`<li><span class="mName" title="${esc(p.name)}">${esc(p.name)}</span>${posBadges(p)}${p.isGuest && showGuestTag(p.name) ? guestBadge : ''}${isLate(p) ? lateBadge : ''}${p.guest ? `${showGuestTag(p.name) ? '<span class="badge guestB">게스트</span>' : ''}${isAdmin() && !withScores && p.tmpGuest ? `<button class="del guestDel" data-guest-del="${esc(p.name)}" title="게스트 빼기" aria-label="게스트 빼기">×</button>` : ''}` : ''}${withScores ? `<span class="badge gradeOnly">${GRADES[p.grade]}</span><span class="badge gradeOnly">활동 ${p.act}</span>` : ''}</li>`).join('')}</ul>
         ${pitch}
       </div></div>`;
   }).join('')}</div>`;
 }
 function showTeams(teams){
+  const hasLate = teams.some(t=>t.some(p=>lateIds.has(p.id)));
+  const earlySpread = hasLate ? spread(teams.map(t=>t.filter(p=>!lateIds.has(p.id)))) : 0;
   $('result').innerHTML = teamsHtml(teams, true, lastTactics, true) +
+    (hasLate ? `<p class="summary gradeOnly">🕙 1타임(12시 합류 제외) 팀 평균 차이: 최대 <b>${earlySpread.toFixed(2)}점</b></p>` : '') +
     `<p class="summary gradeOnly">팀 평균 차이: 최대 <b>${spread(teams).toFixed(2)}점</b> · 전체 평균 ${(teams.flat().reduce((a,p)=>a+score(p),0) / Math.max(1, teams.flat().length)).toFixed(2)}점${new Set(teams.map(t=>t.length)).size > 1 ? ' · 인원 많은 팀은 교체 이점만큼 평균을 살짝 낮게 맞춰요' : ''}</p>`;
   $('result').querySelectorAll('.tacSel').forEach(sel=>sel.onchange = ()=>{
     const i = +sel.dataset.team;
@@ -2004,6 +2031,12 @@ function showTeams(teams){
     showTeams(lastTeams);
   });
   $('shareRow').style.display = 'flex';
+}
+function renderLateInfo(){
+  const el = $('lateInfo'); if(!el) return;
+  const on = players.filter(p=>p.on && lateIds.has(p.id));
+  el.innerHTML = on.length ? `🕛 12시 합류 <b>${on.length}명</b> · 1타임·2타임 밸런스 같이 맞춰요 <button class="ghost small" id="lateClear">모두 해제</button>` : '';
+  const c = $('lateClear'); if(c) c.onclick = ()=>{ lateIds.clear(); saveLate(); render(); };
 }
 function make(){
   const n = +$('teamCount').value;
@@ -2018,8 +2051,8 @@ $('make').onclick = make;
 $('again').onclick = make;
 
 /* ---------- 공개 / 공유 (이름·포지션·키퍼·전술만) ---------- */
-const publicData = teams => teams.map(t=>t.map(p=>[p.name, p.pos.join(','), p.gk?1:0]));
-const fromPublic = data => data.map(t=>t.map(([name,pos,gk,g])=>({name:String(name), pos:normPos(pos), gk:!!gk, guest:!!g || !!players.find(p=>p.name === String(name))?.isGuest, tmpGuest:!!g})));
+const publicData = teams => teams.map(t=>t.map(p=>{ const r = [p.name, p.pos.join(','), p.gk?1:0]; if(lateIds.has(p.id)) r.push(0, 1); return r; }));   // 5번째 = 12시 합류
+const fromPublic = data => data.map(t=>t.map(([name,pos,gk,g,l])=>({name:String(name), pos:normPos(pos), gk:!!gk, guest:!!g || !!players.find(p=>p.name === String(name))?.isGuest, tmpGuest:!!g, late:!!l})));
 // 예전 형식(팀 배열만)과 새 형식({teams, tactics}) 둘 다 읽음
 const unpack = obj => { const u = Array.isArray(obj) ? {teams: obj, tactics: []} : {teams: obj.teams || obj.t || [], tactics: obj.tactics || obj.f || []};
   if(SPORT !== 'soccer') u.tactics = u.teams.map((t, i)=>{ const v = u.tactics[i] || '';     // 풋살은 6:6 → 필드 5명이 아닌 전술은 기본(2-1-2)으로
@@ -3497,6 +3530,7 @@ $('cfShowToggle').onchange = async e=>{
 function applySport(){
   document.querySelectorAll('.sportToggle button').forEach(b=>b.classList.toggle('on', b.dataset.sport === SPORT));
   document.body.classList.toggle('soccer', SPORT === 'soccer');
+  try{ lateIds = new Set(JSON.parse(localStorage.getItem(lateKey()) || '[]')); }catch(e){ lateIds = new Set(); }
   if(SPORT !== 'soccer' && document.body.classList.contains('tab-lineup')) setTab(isWide() ? 'roster' : 'home');
   if(SPORT === 'soccer' && document.body.classList.contains('sub-teams') && typeof setHomeSub === 'function') setHomeSub('sched');
   $('evSport').value = $('evKind').value === '경기' ? SPORT : 'both';
@@ -3584,7 +3618,7 @@ startApp();
 
 /* ===================== 선수 로그인 (비밀번호 4자리) · 참석 투표 ===================== */
 const PL_TOKEN_KEY = 'jfc-player-token';
-const APP_VERSION = '2026.12.13-4';   // 화면이 최신인지 확인용 (내 이름 → 메뉴 맨 아래)
+const APP_VERSION = '2026.12.18-1';   // 화면이 최신인지 확인용 (내 이름 → 메뉴 맨 아래)
 let plToken = store.get(PL_TOKEN_KEY), mePid = null;
 let bonds = [], bondsMissing = false;
 let vChanges = [], lateMissing = false;   // 이번 경기 '마감 후 변경' 내역   // 이번 경기 '같은 팀 묶기' [{a, b}]
