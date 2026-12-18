@@ -1287,7 +1287,7 @@
       <div class="row" style="margin-top:8px">
         <input type="text" id="evTitle" maxlength="60" placeholder="제목 (예: 정기 경기, 10월 회비)">
         <input type="text" id="evPlace" maxlength="60" placeholder="장소·메모 (선택)">
-        <div class="evBookRow" id="evBookRow"><span class="muted">📞 구장 예약</span><span id="evBookChips"></span><select id="evBookSel"><option value="">예약한 사람 추가…</option></select></div>
+        <div class="evBookRow" id="evBookRow"><span class="muted">구장 예약</span><span id="evBookChips"></span><select id="evBookSel"><option value="">예약한 사람 추가…</option></select></div>
         <label class="evVoteRow" id="evVoteRow"><input type="checkbox" id="evVote"> 🗳️ 참석 투표 받기
           <select id="evVoteDl"><option value="d1">마감: 전날 23시</option><option value="d3">마감: 3일 전 23시</option><option value="noon">마감: 당일 정오</option></select></label>
         <button id="evAdd">일정 추가</button>
@@ -3394,7 +3394,7 @@ function renderSchedule(){
             const place = venue || e.place;
             const where = place ? (e.kind === '경기' || venue ? `📍 ${shortMapLink(place)}` : esc(place)) : '';
             const bk = e.kind === '경기' ? bookingOf(e).map(id=>players.find(x=>x.id === id)?.name).filter(Boolean) : [];
-            return [e.event_time, where].filter(Boolean).join(' · ') + (bk.length ? `<div class="evBook">📞 예약 ${bk.map(esc).join(', ')}</div>` : '');
+            return [e.event_time, where].filter(Boolean).join(' · ') + (bk.length ? `<div class="evBook">예약 ${bk.map(esc).join(', ')}</div>` : '');
           })()}</div>
         </div>
         ${e.kind === '경기' ? wxSlot(e, dd) : ''}
@@ -3656,7 +3656,7 @@ startApp();
 
 /* ===================== 선수 로그인 (비밀번호 4자리) · 참석 투표 ===================== */
 const PL_TOKEN_KEY = 'jfc-player-token';
-const APP_VERSION = '2026.12.18-2';   // 화면이 최신인지 확인용 (내 이름 → 메뉴 맨 아래)
+const APP_VERSION = '2026.12.18-3';   // 화면이 최신인지 확인용 (내 이름 → 메뉴 맨 아래)
 let plToken = store.get(PL_TOKEN_KEY), mePid = null;
 let bonds = [], bondsMissing = false;
 let vChanges = [], lateMissing = false;   // 이번 경기 '마감 후 변경' 내역   // 이번 경기 '같은 팀 묶기' [{a, b}]
