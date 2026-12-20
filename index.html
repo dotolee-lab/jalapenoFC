@@ -2780,7 +2780,8 @@ $('delDay').onclick = async ()=>{
 // 팀 구성을 공개하면 오늘 출석과 소속 팀을 자동 기록 (이미 입력한 골·어시는 그대로 유지)
 async function recordAttendance(teams){
   // 공개한 날이 아니라 다가오는 경기 날짜에 기록 (금요일에 공개해도 일요일 경기로 들어감, 자동 팀 구성과 같음)
-  const today = (typeof vMatch !== 'undefined' && vMatch?.next) || todayStr();
+  // 경기 당일은 투표가 11시에 다음 경기로 넘어가도 오늘 경기에 기록 (당일 노쇼로 팀을 다시 짤 때)
+  const today = luDate() || todayStr();
   if(cancelledOn(today)) return today;
   let day = days.find(x=>x.played_on === today);
   if(!day){
@@ -3656,7 +3657,7 @@ startApp();
 
 /* ===================== 선수 로그인 (비밀번호 4자리) · 참석 투표 ===================== */
 const PL_TOKEN_KEY = 'jfc-player-token';
-const APP_VERSION = '2026.12.18-3';   // 화면이 최신인지 확인용 (내 이름 → 메뉴 맨 아래)
+const APP_VERSION = '2026.12.20-1';   // 화면이 최신인지 확인용 (내 이름 → 메뉴 맨 아래)
 let plToken = store.get(PL_TOKEN_KEY), mePid = null;
 let bonds = [], bondsMissing = false;
 let vChanges = [], lateMissing = false;   // 이번 경기 '마감 후 변경' 내역   // 이번 경기 '같은 팀 묶기' [{a, b}]
