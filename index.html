@@ -217,6 +217,7 @@
   .vtDot{flex:none;width:7px;height:7px;border-radius:50%;background:#e5484d;margin-top:2px}
   .vtDone{flex:none;font-size:11px;color:var(--accent);font-weight:800}
   .evVoteTag{font-size:11px;background:var(--accent2);color:var(--accent);border-radius:6px;padding:1px 6px;margin-left:6px;font-weight:800;white-space:nowrap}
+  .exItem.dItem.on{background:#eef0f2;border-color:#c9ced3;color:#5b6470}
   .evBookRow{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:14px;font-weight:700}
   .evBookRow select{width:auto}
   .evBookChip{display:inline-flex;align-items:center;gap:3px;background:var(--accent2);color:var(--accent);border-radius:8px;padding:3px 4px 3px 9px;font-size:13px;font-weight:800;margin-right:4px}
@@ -1490,6 +1491,8 @@
     <div id="exemptBox" class="exemptGrid"><p class="muted">불러오는 중…</p></div>
     <p class="muted" style="margin:14px 0 6px"><b>👤 게스트 선수</b> — 체크한 선수는 투표·팀 구성·밸런스 계산에는 들어가지만, 출석·골·어시·MOM·순위·투표 안 한 기록에는 남지 않아요. 선수 명단에서도 아래쪽에 따로 표시돼요.</p>
     <div id="guestBox" class="exemptGrid"></div>
+    <p class="muted" style="margin:14px 0 6px"><b>💤 휴면 회원</b> — 체크하면 로그인이 막히고(로그인돼 있던 휴대폰도 바로 끊김), 선수 명단·로그인 목록·개인 기록 순위·투표 대상에서 빠져요. 지난 경기 기록의 이름은 그대로 남아요. 체크를 풀면 원래대로 돌아와요.</p>
+    <div id="dormantBox" class="exemptGrid"></div>
     <div class="pinRow">
       <b style="font-size:14px">🔑 비밀번호 초기화</b>
       <select id="pinResetSel"></select>
@@ -1606,7 +1609,7 @@ function normPos(v){
 }
 const posBadges = p => p.pos.map(x=>`<span class="badge b-${x}">${x}</span>`).join('');
 
-let sb = null, session = null, players = [], lastTeams = null, guestColMissing = false;
+let sb = null, session = null, players = [], lastTeams = null, guestColMissing = false, dormantMissing = false;
 // 게스트 선수: 투표·팀 구성에는 들어가고, 출석·기록·순위에는 안 남음
 const isGuestPid = id => !!players.find(p=>p.id === id)?.isGuest;
 const guestBadge = '<span class="badge guestB">게스트</span>';
@@ -1643,6 +1646,9 @@ async function loadAll(){
   if(!res.error){
     const gq = await sb.from('players').select('id,is_guest');
     if(gq.error) guestColMissing = true; else { const gs = new Set(gq.data.filter(x=>x.is_guest).map(x=>x.id)); res.data.forEach(x=>x.is_guest = gs.has(x.id)); }
+    // 휴면 회원 (49-setup-dormant.sql)
+    const dq = await sb.from('players').select('id,dormant');
+    dormantMissing = !!dq.error; const ds = new Set(dq.error ? [] : dq.data.filter(x=>x.dormant).map(x=>x.id)); res.data.forEach(x=>x.dormant = ds.has(x.id));
   }
   if(res.error){
     $('list').innerHTML = `<tr><td colspan="15" class="muted">명단을 불러오지 못했어요: ${esc(res.error.message)}</td></tr>`;
@@ -1666,7 +1672,7 @@ async function loadAll(){
     if(!r.error) r.data.forEach(x=>ratings[x.player_id]=x);
   }
   players = res.data.map(p=>({
-    id:p.id, name:p.name, pos:normPos(p.pos), gk:p.gk, on:p.attending, isGuest: !!p.is_guest,
+    id:p.id, name:p.name, pos:normPos(p.pos), gk:p.gk, on:p.attending, isGuest: !!p.is_guest, dormant: !!p.dormant,
     number: p.number ?? null, intro: p.intro ?? null, birth: p.birth ?? null,
     footL: p.foot_left ?? null, footR: p.foot_right ?? null, photo: p.photo ?? null,
     grade: ratings[p.id]?.grade ?? 3, act: ratings[p.id]?.act ?? '보통',
@@ -1715,7 +1721,7 @@ function render(){
   const tb = $('list'); tb.innerHTML = '';
   const admin = isAdmin();
   const locked = document.body.classList.contains('gradeLocked');   // 잠겨 있으면 점수 순서도 안 드러나게 이름순
-  const list = players.slice().sort(admin && !locked
+  const list = players.filter(p=>!p.dormant).sort(admin && !locked
     ? (a,b)=>score(b)-score(a) || a.name.localeCompare(b.name,'ko')
     : (a,b)=>a.name.localeCompare(b.name,'ko'));
   if(!list.length) tb.innerHTML = `<tr><td colspan="15" class="muted">등록된 선수가 없어요.</td></tr>`;
@@ -2348,7 +2354,7 @@ function aggregate(period){
     return true;
   };
   const inPeriod = id => inDate(dayDate[id]);
-  const agg = new Map(players.filter(p=>!p.isGuest).map(p=>[p.id, {id:p.id, name:p.name, att:0, w:0, d:0, l:0, g:0, a:0, mvp:0, bk:0, late:0, ns:0, cf:0, cl:0, cfAmt:0}]));
+  const agg = new Map(players.filter(p=>!p.isGuest && !p.dormant).map(p=>[p.id, {id:p.id, name:p.name, att:0, w:0, d:0, l:0, g:0, a:0, mvp:0, bk:0, late:0, ns:0, cf:0, cl:0, cfAmt:0}]));
   // 커피: 풋살·축구 합쳐서
   bothDays.forEach(d=>{
     if(!inDate(d.played_on)) return;
@@ -3118,6 +3124,7 @@ function ageOf(birth){
 const isBirthday = birth => !!birth && birth.slice(5) === todayStr().slice(5);
 const fmtBirth = birth => { const [y,m,d] = birth.split('-'); return `${y}.${m}.${d}`; };
 function openProfile(id){
+  if(players.find(p=>p.id === id)?.dormant && !isAdmin()) return;   // 휴면 회원 프로필은 안 열림
   profileId = id;
   setTab('roster');
   renderProfile();
@@ -3137,7 +3144,7 @@ function renderProfilePicker(){
   // 포지션 필터: 전체 / 공격 / 미드 / 수비 / 키퍼 (여러 포지션 선수는 해당하는 칸 모두에 나옴)
   const POS_F = [['all','전체', ()=>true], ['공격','공격', p=>p.pos.includes('공격')], ['미드','미드', p=>p.pos.includes('미드')], ['수비','수비', p=>p.pos.includes('수비')], ['gk','키퍼', p=>p.gk]];
   if(!POS_F.some(([k])=>k === rosterPos)) rosterPos = 'all';
-  const members = players.filter(p=>!p.isGuest), guestsP = players.filter(p=>p.isGuest);
+  const members = players.filter(p=>!p.isGuest && !p.dormant), guestsP = players.filter(p=>p.isGuest && !p.dormant);
   $('posFilter').innerHTML = POS_F.map(([k, label, f])=>`<button class="pf-${k} ${k === rosterPos ? 'on' : ''}" data-posf="${k}">${label} <small>${members.filter(f).length}</small></button>`).join('');
   $('posFilter').querySelectorAll('[data-posf]').forEach(b=>b.onclick = ()=>{ rosterPos = b.dataset.posf; renderProfilePicker(); });
   const posFn = POS_F.find(([k])=>k === rosterPos)[2];
@@ -3657,7 +3664,7 @@ startApp();
 
 /* ===================== 선수 로그인 (비밀번호 4자리) · 참석 투표 ===================== */
 const PL_TOKEN_KEY = 'jfc-player-token';
-const APP_VERSION = '2026.12.20-1';   // 화면이 최신인지 확인용 (내 이름 → 메뉴 맨 아래)
+const APP_VERSION = '2026.12.21-1';   // 화면이 최신인지 확인용 (내 이름 → 메뉴 맨 아래)
 let plToken = store.get(PL_TOKEN_KEY), mePid = null;
 let bonds = [], bondsMissing = false;
 let vChanges = [], lateMissing = false;   // 이번 경기 '마감 후 변경' 내역   // 이번 경기 '같은 팀 묶기' [{a, b}]
@@ -3707,7 +3714,7 @@ async function loadVotes(){
   const nb = m ? await sb.from('team_bonds').select('a,b').eq('event_date', m.next).eq('sport', SPORT) : {data: []};
   const nc = m ? await sb.from('match_comments').select('id,player_id,body,created_at').eq('event_date', m.next).eq('sport', SPORT).order('created_at') : {data: []};
   if(seq !== voteSeq) return;                     // 그 사이 종목을 바꿨으면 버림
-  exemptIds = new Set(ex.error ? [] : ex.data.filter(x=>x.vote_exempt).map(x=>x.id));
+  exemptIds = new Set([...(ex.error ? [] : ex.data.filter(x=>x.vote_exempt).map(x=>x.id)), ...players.filter(p=>p.dormant).map(p=>p.id)]);   // 휴면도 투표 대상 아님
   voteMissing = !!(nv.error && /relation|does not exist|schema cache/i.test(nv.error.message));
   votes = nv.error ? [] : nv.data.filter(x=>x.status === 'yes' || x.status === 'no');
   commentsMissing = !!nc.error; vComments = nc.error ? [] : nc.data;
@@ -3975,7 +3982,7 @@ function openPicker(){
 `, {wide: true, canClose: !plGate, gate: plGate});
   const draw = ()=>{
     const qv = $('plSearch').value.trim();
-    const list = players.filter(p=>!p.isGuest && (!qv || p.name.includes(qv))).sort((a,b)=>a.name.localeCompare(b.name,'ko'));
+    const list = players.filter(p=>!p.isGuest && !p.dormant && (!qv || p.name.includes(qv))).sort((a,b)=>a.name.localeCompare(b.name,'ko'));
     $('plGrid').innerHTML = list.map(p=>`<button class="plPc" data-plp="${p.id}"><small>${p.number != null ? `No. ${noLabel(p.number)}` : '&nbsp;'}</small>${avatar(p.name, 'md')}<b>${esc(p.name)}</b></button>`).join('') || '<p class="muted">검색 결과가 없어요.</p>';
     $('plGrid').querySelectorAll('[data-plp]').forEach(b=>b.onclick = ()=> openPin(players.find(p=>p.id === +b.dataset.plp), 'login'));
   };
@@ -4825,6 +4832,18 @@ async function loadExempt(){
     gb.querySelectorAll('[data-gst]').forEach(cb=>cb.onchange = async ()=>{
       cb.disabled = true;
       if(await q(sb.from('players').update({is_guest: cb.checked}).eq('id', +cb.dataset.gst), '저장하지 못했어요')) await loadAll(); else cb.disabled = false;
+    });
+  }
+  const db = $('dormantBox');
+  if(db){
+    db.innerHTML = dormantMissing ? '<p class="muted">쓰려면 Supabase에서 49-setup-dormant.sql을 먼저 실행해 주세요.</p>'
+      : sorted.map(p=>`<label class="exItem dItem ${p.dormant ? 'on' : ''}"><input type="checkbox" data-dorm="${p.id}" ${p.dormant ? 'checked' : ''}> ${esc(p.name)}</label>`).join('')
+        + `<p class="muted exSum">휴면 ${players.filter(p=>p.dormant).length}명</p>`;
+    db.querySelectorAll('[data-dorm]').forEach(cb=>cb.onchange = async ()=>{
+      const p = players.find(x=>x.id === +cb.dataset.dorm);
+      if(cb.checked && !confirm(`${p.name} 님을 휴면 처리할까요?\n로그인이 막히고 명단·순위에서 숨겨져요.`)){ cb.checked = false; return; }
+      cb.disabled = true;
+      if(await q(sb.from('players').update({dormant: cb.checked}).eq('id', p.id), '저장하지 못했어요')){ await loadAll(); loadVotes(); } else cb.disabled = false;
     });
   }
   const ps = $('pinResetSel');
