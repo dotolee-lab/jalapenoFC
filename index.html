@@ -875,12 +875,13 @@
 
   /* ---------- 운영진 ---------- */
   .offRow{gap:8px;margin-bottom:8px}
-  .offLbl{width:40px}
+  .offLbl{width:auto;white-space:nowrap;min-width:64px}
   .offRow select{min-width:130px}
   .offRow input[type=tel]{padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--text);font-size:15px;width:160px}
   .badge.offBadge{font-weight:800;border:0}
   .badge.offBadge.r-pres{background:#f5b82e;color:#3b2a00}
   .badge.offBadge.r-treas{background:#8c1d2b;color:#fff}
+  .badge.offBadge.r-s1,.badge.offBadge.r-s2,.badge.offBadge.r-s3{background:#1f6f4a;color:#fff}
   .rOff{border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:12px;background:var(--head)}
   .rOffT{font-weight:800;font-size:15px;margin-bottom:8px}
   .rOffGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px}
@@ -1522,10 +1523,8 @@
 
   <section class="card app admin-only" data-pane="admin" id="officerCard">
     <h2>운영진 · 회비 계좌</h2>
-    <div class="offRows">
-      <div class="row offRow"><b class="offLbl">회장</b><select id="offPres"></select><input type="tel" id="offPresPhone" placeholder="010-0000-0000" maxlength="20"></div>
-      <div class="row offRow"><b class="offLbl">총무</b><select id="offTreas"></select><input type="tel" id="offTreasPhone" placeholder="010-0000-0000" maxlength="20"></div>
-    </div>
+    <div class="row offRow"><b class="offLbl">방식</b><select id="offMode" style="flex:0 1 auto"><option value="staff">운영진 3명</option><option value="pp">회장 · 총무</option></select></div>
+    <div class="offRows" id="offRows"></div>
     <div class="row offRow"><b class="offLbl">계좌</b><input type="text" id="accBank" placeholder="은행 (예: 카카오뱅크)" maxlength="20" style="flex:0 1 160px;min-width:120px"><input type="text" id="accNum" placeholder="계좌번호" maxlength="30" style="flex:0 1 200px;min-width:140px"><input type="text" id="accHolder" placeholder="예금주" maxlength="20" style="flex:0 1 120px;min-width:90px"></div>
     <div class="row" style="margin-top:10px"><button id="offSave">운영진·계좌 저장</button></div>
     <p class="muted">지정하면 회칙의 운영진 칸, 선수 명단 카드, 프로필에 직함이 표시돼요. 회비 계좌는 회칙의 '월 회비' 아래에 복사 버튼과 함께 나와요. 전화번호·계좌는 회칙에서 누구나 볼 수 있어요.</p>
@@ -3669,7 +3668,7 @@ startApp();
 
 /* ===================== 선수 로그인 (비밀번호 4자리) · 참석 투표 ===================== */
 const PL_TOKEN_KEY = 'jfc-player-token';
-const APP_VERSION = '2026.12.21-3';   // 화면이 최신인지 확인용 (내 이름 → 메뉴 맨 아래)
+const APP_VERSION = '2026.12.21-4';   // 화면이 최신인지 확인용 (내 이름 → 메뉴 맨 아래)
 let plToken = store.get(PL_TOKEN_KEY), mePid = null;
 let bonds = [], bondsMissing = false;
 let vChanges = [], lateMissing = false;   // 이번 경기 '마감 후 변경' 내역   // 이번 경기 '같은 팀 묶기' [{a, b}]
@@ -4708,7 +4707,7 @@ async function renderPushBox(box){
   const st = await pushState().catch(()=>({on: false, opts: {...PUSH_DEFAULT}}));
   const blocked = Notification.permission === 'denied';
   const opt = (k, t) => `<label class="pushOpt"><input type="checkbox" data-po="${k}" ${st.opts[k] ? 'checked' : ''} ${st.on ? '' : 'disabled'}><span>${t}</span></label>`;
-  box.innerHTML = `<div class="pushRow"><div><b>이 휴대폰으로 알림 받기</b><br><span class="muted" style="font-size:12px">운영진(관리자·회장·총무)만 · 기기마다 따로 켜요</span></div>
+  box.innerHTML = `<div class="pushRow"><div><b>이 휴대폰으로 알림 받기</b><br><span class="muted" style="font-size:12px">운영진(관리자·운영진)만 · 기기마다 따로 켜요</span></div>
       <button class="${st.on ? '' : 'ghost '}small" id="pushToggle" ${blocked ? 'disabled' : ''}>${st.on ? '켜짐 ✓' : '켜기'}</button></div>
     ${blocked ? '<p class="muted" style="font-size:12px;color:var(--danger)">이 휴대폰에서 알림이 차단돼 있어요. 브라우저(또는 앱) 설정에서 할라피뇨FC 알림을 허용해 주세요.</p>' : ''}
     <div class="pushOpts">${opt('below10', '마감 후 변경으로 <b>참석이 10명 아래</b>로 떨어졌을 때')}${opt('noteam', '경기 1시간 전 <b>팀이 안 만들어졌을 때</b> (인원 부족 등)')}${opt('change', '마감 후 변경이 생길 때마다')}</div>
@@ -4963,7 +4962,7 @@ function openNoticeList(){
 }
 
 function openNoticeForm(n = null){
-  if(!canLog()){ alert('관리자 · 회장 · 총무만 글을 쓸 수 있어요'); return; }
+  if(!canLog()){ alert('관리자 · 운영진만 글을 쓸 수 있어요'); return; }
   let kind = n?.kind || 'notice';
   openSheet(`<h3>${n ? '✏️ 글 고치기' : '✏️ 새 글 쓰기'}</h3>
     <div class="nForm">
@@ -5815,8 +5814,15 @@ async function luSave(publish){
 }
 
 /* ---------- 운영진 (회장·총무) ---------- */
-const OFFICER_ROLES = [['pres','회장','👑'], ['treas','총무','💼']];
+// 직함 방식: 'pp' = 회장·총무 (2026까지) / 'staff' = 운영진 3명 (2027~)
+const ROLES_PP = [['pres','회장','👑'], ['treas','총무','💼']];
+const ROLES_STAFF = [['s1','운영진','⭐'], ['s2','운영진','⭐'], ['s3','운영진','⭐']];
 let officers = {}, duesAccount = {};
+const offMode = () => officers?.mode || (officers?.pres || officers?.treas ? 'pp' : 'staff');
+const OFFICER_ROLES_OF = m => m === 'pp' ? ROLES_PP : ROLES_STAFF;
+// 지금 저장된 방식의 직함 목록 (아래 코드는 OFFICER_ROLES 를 그대로 씀)
+Object.defineProperty(window, 'OFFICER_ROLES', {get: ()=>OFFICER_ROLES_OF(offMode()), configurable: true});
+const officerIds = () => new Set(OFFICER_ROLES.map(([r])=>officerOf(r)?.p.id).filter(Boolean));
 function accountHtml(){
   const a = duesAccount || {};
   if(!a.number) return '';
@@ -5836,24 +5842,24 @@ function officersHtml(){
       ${o.phone ? `<a class="rOffTel" href="${telHref(o.phone)}">📞 ${esc(o.phone)}</a>` : ''}
     </div>`).join('')}</div></div>`;
 }
-function renderOfficerForm(){
-  if(!$('offPres')) return;
-  const sorted = players.slice().sort((a,b)=>a.name.localeCompare(b.name,'ko'));
-  [['pres','offPres','offPresPhone'], ['treas','offTreas','offTreasPhone']].forEach(([r, sel, ph])=>{
-    const cur = officers?.[r] || {};
-    $(sel).innerHTML = `<option value="">- 지정 안 함 -</option>` + sorted.map(p=>`<option value="${p.id}" ${+cur.id === p.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('');
-    $(ph).value = cur.phone || '';
-  });
+function renderOfficerForm(mode){
+  if(!$('offRows')) return;
+  mode = mode || offMode(); $('offMode').value = mode;
+  const sorted = players.filter(p=>!p.isGuest && !p.dormant).sort((a,b)=>a.name.localeCompare(b.name,'ko'));
+  $('offRows').innerHTML = OFFICER_ROLES_OF(mode).map(([r, t], i)=>{ const cur = (mode === offMode() ? officers?.[r] : null) || {};
+    return `<div class="row offRow"><b class="offLbl">${t}${mode === 'staff' ? ' ' + (i + 1) : ''}</b><select data-offsel="${r}"><option value="">- 지정 안 함 -</option>${sorted.map(p=>`<option value="${p.id}" ${+cur.id === p.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select><input type="tel" data-offph="${r}" placeholder="010-0000-0000" maxlength="20" value="${esc(cur.phone || '')}"></div>`; }).join('');
   $('accBank').value = duesAccount?.bank || ''; $('accNum').value = duesAccount?.number || ''; $('accHolder').value = duesAccount?.holder || '';
 }
+$('offMode').onchange = ()=>renderOfficerForm($('offMode').value);
 $('offSave').onclick = async ()=>{
-  const val = {};
-  for(const [r, sel, ph, label] of [['pres','offPres','offPresPhone','회장'], ['treas','offTreas','offTreasPhone','총무']]){
-    const id = +$(sel).value || null, phone = $(ph).value.trim();
+  const mode = $('offMode').value, val = {mode};
+  for(const [r, label] of OFFICER_ROLES_OF(mode)){
+    const id = +document.querySelector(`[data-offsel="${r}"]`).value || null, phone = document.querySelector(`[data-offph="${r}"]`).value.trim();
     if(phone && !/^[\d\-+ ()]{7,20}$/.test(phone)){ alert(`${label} 전화번호 형식을 확인해 주세요`); return; }
     if(id) val[r] = {id, phone};
   }
-  if(val.pres && val.treas && val.pres.id === val.treas.id && !confirm('회장과 총무가 같은 사람이에요. 그대로 저장할까요?')) return;
+  const ids = OFFICER_ROLES_OF(mode).map(([r])=>val[r]?.id).filter(Boolean);
+  if(new Set(ids).size !== ids.length && !confirm('같은 사람이 두 번 지정됐어요. 그대로 저장할까요?')) return;
   const acc = {bank: $('accBank').value.trim(), number: $('accNum').value.trim(), holder: $('accHolder').value.trim()};
   if(acc.number && !/^[\d\- ]{6,30}$/.test(acc.number)){ alert('계좌번호는 숫자와 - 만 넣어주세요'); return; }
   $('offSave').disabled = true;
